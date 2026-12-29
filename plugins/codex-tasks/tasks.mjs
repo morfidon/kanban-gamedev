@@ -334,6 +334,11 @@ function run(a = {}) {
         typeof a.files === "string"
       )
         t.files = a.files;
+      if (
+        ["add", "edit", "suggest"].includes(action) &&
+        typeof a.feature === "string"
+      )
+        t.feature = a.feature.trim();
       t.history.push({
         action,
         at: new Date().toISOString(),
@@ -401,6 +406,7 @@ const tools = [
         before: str,
         after: str,
         files: str,
+        feature: str,
         audit: int,
         source: int,
         priority: int,

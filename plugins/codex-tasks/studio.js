@@ -1,5 +1,9 @@
 let snapshot = {};
 function studioDraw(r) {
+  if (snapshot.project !== r.project) {
+    feature = "";
+    $("#filtered")?.remove();
+  }
   snapshot = r;
 }
 function addPanel(name, open) {
@@ -341,4 +345,60 @@ addPanel("Niedokończone", () => {
       fail(e);
     }
   };
+});
+let feature = "";
+addPanel("Funkcje", () => {
+  const groups = new Map();
+  for (const t of tasks.filter(
+    (x) => x.feature && !["Rejected", "Inbox"].includes(x.status),
+  )) {
+    if (!groups.has(t.feature)) groups.set(t.feature, []);
+    groups.get(t.feature).push(t);
+  }
+  panel(
+    "Postęp funkcji",
+    [...groups.entries()]
+      .map(([key, list]) => {
+        const count = list.filter((t) => t.status === "Completed").length;
+        return (
+          '<button style="text-align:left;width:100%" data-feature="' +
+          esc(key) +
+          '">' +
+          esc(key) +
+          " · " +
+          count +
+          "/" +
+          list.length +
+          '<progress style="width:100%;accent-color:#75edbe" value="' +
+          count +
+          '" max="' +
+          list.length +
+          '"></progress></button><p>' +
+          esc(
+            list
+              .filter((t) => t.status !== "Completed")
+              .map((t) => "#" + t.id + " " + t.title)
+              .join("\n"),
+          ) +
+          "</p>"
+        );
+      })
+      .join("") || "Wpisz nazwę funkcji na karcie zadania.",
+  );
+  for (const el of modal.querySelectorAll("[data-feature]"))
+    el.onclick = () => {
+      feature = el.dataset.feature;
+      modal.close();
+      $("#filtered")?.remove();
+      const chip = document.createElement("button");
+      chip.id = "filtered";
+      chip.textContent = feature + " ×";
+      chip.onclick = () => {
+        feature = "";
+        chip.remove();
+        render();
+      };
+      $("#panels").append(chip);
+      render();
+    };
 });

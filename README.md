@@ -138,3 +138,7 @@ Zaznacz do 15 kart lub wybierz **Quick Wins → Uruchom serię**. Domyślnie dzi
 ### 10. Niedokończone
 
 Wybierz 1–100 commitów i uruchom audyt. Agent dostaje skrócony log z nazwami plików, znaczniki TODO/FIXME i statusy ostatnich 150 kart. Weryfikuje je w kodzie w trybie odczytu. Propozycje z raportu trafiają do Inbox.
+
+### 11. Funkcje
+
+Wpisz tę samą nazwę funkcji na kilku kartach, np. „Pociągi”. **Funkcje** pokazują ukończone karty względem wszystkich zaakceptowanych oraz brakujące zadania. Kliknij grupę, żeby przefiltrować tablicę. Każda karta ma tę samą wagę.

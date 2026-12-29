@@ -420,6 +420,7 @@
     function render() {
       const list = tasks.filter(
         (t) =>
+          (!feature || feature === t.feature) &&
           (!$("#areas").value || t.area === $("#areas").value) &&
           JSON.stringify(t)
             .toLowerCase()
@@ -466,7 +467,7 @@
                   "<small><em>P" +
                   t.priority +
                   "</em>" +
-                  esc(t.area) +
+                  esc([t.area, t.feature].filter(Boolean).join(" · ")) +
                   " · #" +
                   t.id +
                   "</small><strong>" +
@@ -647,7 +648,13 @@
             esc(t?.area || "Gameplay") +
             '"></label><label>Priorytet (0–4)<input type="number" name="priority" min="0" max="4" required value="' +
             (t?.priority ?? 2) +
-            '"></label></div><label>Opis i warunki ukończenia<textarea rows="4" name="details">' +
+            '"></label></div><label>Funkcja<input name="feature" list="features" placeholder="np. Transport" value="' +
+            esc(t?.feature) +
+            '"></label><datalist id="features">' +
+            [...new Set(tasks.map((x) => x.feature).filter(Boolean))]
+              .map((x) => "<option>" + esc(x) + "</option>")
+              .join("") +
+            '</datalist><label>Opis i warunki ukończenia<textarea rows="4" name="details">' +
             esc(t?.details) +
             '</textarea></label><label>Pliki<input name="files" placeholder="Factory.gd, HUD.tscn" value="' +
             esc(t?.files) +
