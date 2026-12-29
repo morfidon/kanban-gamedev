@@ -1,4 +1,4 @@
-# Kanban GameDev · 0.10.0
+# Kanban GameDev · 0.11.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
@@ -6,12 +6,33 @@ Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
 
+## 0.11.0 · Aktualizacje dużych tablic
+
+SQLite zapisuje karty i historię osobno. Po pierwszym pełnym odczycie **Board.cmd** pobiera zmienione karty i odświeża powiązane konflikty plików. Powiadomienia SSE działają także przy zapisie z osobnego procesu MCP. Gdy połączenie się urwie, tablica wraca do okresowego sprawdzania zmian. MCP zachowuje pełną historię.
+
+Notatki aktualizują się w miejscu. Na dużych tablicach przeglądarka może pomijać renderowanie kart poza ekranem. Aplikacja ogranicza też animacje poza widokiem i krótko przechowuje listy projektów, modeli i recenzentów.
+
+### Pomiary na 11 500 kartach
+
+Linux i Chromium, 500 zadań To Do, 1000 pomysłów i 10 000 ukończonych zadań. Mediany z trzech serii HTTP i siedmiu aktualizacji w przeglądarce.
+
+| Pomiar | 0.10.0 | 0.11.0 |
+|---|---:|---:|
+| 10 równoległych zapisów notatek | 711 ms | 18 ms |
+| Odczyt po zapisie wraz z parsowaniem JSON | 172 ms | 10 ms |
+| Rozmiar odpowiedzi po zapisie | 4 361 555 B | 9 469 B |
+| Odświeżenie po jednej zmianie wraz z układem strony | 289 ms | 21 ms |
+
+Czas odświeżenia pomija oczekiwanie na powiadomienie. Pierwszy pełny odczyt zajął 278 i 286 ms w pojedynczej próbie bez migracji. W tym przebiegu filtrowanie zwolniło z 41 do 119 ms. Wyniki dotyczą lokalnego testu na danych syntetycznych.
+
+Testy można powtórzyć przez `node tests/migrate.mjs`, `node tests/writes.mjs` i `LIVE=1 node tests/scale.mjs` (Bash, Chromium i Playwright). Przed aktualizacją przeczytaj [instrukcję migracji](#aktualizacja).
+
 ## 0.10.0 · Czytelność i wydajność
 
 - Zamknięcie panelu zachowuje szkic w pamięci otwartej karty przeglądarki. Dotyczy m.in. zadania, pomysłu w edycji, dodatkowego promptu, decyzji, pomiaru i opisu playtestu. Ponowne otwarcie tego samego formularza przywraca tekst, jeśli wersja źródłowa jest nadal aktualna. Przeładowanie strony usuwa szkice paneli. Plik dołącz ponownie.
 - Przy dodawaniu zadania domyślny obszar pochodzi z bieżącego filtra lub ostatnio zapisanego zadania. Podwójne zgłoszenie identycznego aktywnego zadania wskazuje numer istniejącej karty.
 - Agent wybierający dowolne zadanie omija konflikty plików. Zwolnienie czynnej rezerwacji wymaga aktualnej wersji karty. Odczyt MCP nadal zawiera pełną historię.
-- W widoku WWW zwinięte grupy Completed tworzą karty dopiero po rozwinięciu. Gdy stan się nie zmienił, serwer odpowiada HTTP 204. Po zmianie pobierana jest pełna tablica.
+- W widoku WWW zwinięte grupy Completed tworzą karty dopiero po rozwinięciu. Gdy stan się nie zmienił, serwer odpowiada HTTP 204. W 0.10.0 po zmianie pobierana była pełna tablica.
 
 <details>
 <summary>Pomiary w Chromium i sposób powtórzenia testu</summary>
@@ -194,7 +215,11 @@ Kliknij kartę, żeby zobaczyć historię, raport i ewentualny commit. **Otwórz
 
 ## Aktualizacja
 
-Po zakończeniu aktywnych zadań zamknij Board.cmd. Pobierz nowe pliki do tego samego katalogu, uruchom **Install.cmd** i zrestartuj Codexa. Jeśli korzystasz z przeglądarki, ponownie uruchom **Board.cmd**.
+1. Poczekaj na zakończenie zadań. Zamknij **Board.cmd**, Codexa i pozostałe procesy MCP korzystające z bazy.
+2. Skopiuj katalog danych (domyślnie `~/.codex-tasks`) w bezpieczne miejsce. Pobierz nowe pliki aplikacji do tego samego katalogu instalacyjnego i uruchom **Install.cmd**.
+3. Uruchom Codexa i opcjonalnie **Board.cmd**. Przy pierwszym otwarciu starej bazy wersja 0.11.0 automatycznie tworzy i sprawdza kopię `tasks.db.pre-0.11-<UUID>.db` obok bazy. Kopia zawiera też poufne dane. Zachowaj ją lokalnie.
+
+**Powrót do 0.10.0** wymaga starego formatu bazy. Zamknij procesy jak w kroku 1, zachowaj osobno cały aktualny katalog danych i przywróć katalog sprzed migracji wraz ze starą wersją aplikacji. W przywróconej kopii zabraknie zmian dokonanych po migracji.
 
 <details>
 <summary>Gdzie są dane i gałęzie?</summary>

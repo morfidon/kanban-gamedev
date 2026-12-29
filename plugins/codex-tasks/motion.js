@@ -60,7 +60,8 @@ const watchVisibility = window.IntersectionObserver
   ? new IntersectionObserver(
       (entries) => {
         for (const item of entries)
-          item.target.toggleAttribute("data-out", !item.isIntersecting);
+          if (observed.has(item.target))
+            item.target.toggleAttribute("data-out", !item.isIntersecting);
       },
       { rootMargin: "80px" },
     )
@@ -68,14 +69,18 @@ const watchVisibility = window.IntersectionObserver
 const observed = new Set();
 function observeCards() {
   if (!watchVisibility) return;
+  const movingCards = new Set(
+    document.querySelectorAll(
+      '[data-lane="In Progress"] article,.thought:has(.sorting)',
+    ),
+  );
   for (const el of observed)
-    if (!el.isConnected) {
+    if (!movingCards.has(el)) {
+      el.removeAttribute("data-out");
       watchVisibility.unobserve(el);
       observed.delete(el);
     }
-  for (const el of document.querySelectorAll(
-    "main article,#ideaGroups .thought",
-  ))
+  for (const el of movingCards)
     if (!observed.has(el)) {
       observed.add(el);
       watchVisibility.observe(el);
@@ -142,7 +147,11 @@ function frame() {
   for (const el of document.querySelectorAll(
     "main article,#ideaGroups .thought",
   )) {
-    if (el.hasAttribute("data-out")) continue;
+    if (
+      el.hasAttribute("data-out") ||
+      el.checkVisibility?.({ contentVisibilityAuto: true }) === false
+    )
+      continue;
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) continue;
     map.set(+(el.dataset.id || el.dataset.i), {
