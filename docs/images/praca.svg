@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="152" viewBox="0 0 960 152" role="img" aria-labelledby="title">
+<title id="title">Od wykrycia problemu do oceny poprawki</title>
+<rect width="960" height="152" rx="18" fill="#141b25"/>
+<g fill="none" stroke="#64758c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M206 56h46m-8-8 8 8-8 8M452 56h46m-8-8 8 8-8 8M698 56h46m-8-8 8 8-8 8"/>
+</g>
+<g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<g transform="translate(95 34)" stroke="#9ebdff"><circle cx="18" cy="18" r="15"/><path d="m29 29 13 13M11 18h14m-7-7v14"/></g>
+<g transform="translate(339 34)" stroke="#f4c27a"><path d="M2 25 10 5h24l8 20v14H2ZM2 25h12l4 6h8l4-6h12M22 11v11m-5-5 5 5 5-5"/></g>
+<g transform="translate(584 34)" stroke="#7ee8c2"><rect x="3" y="3" width="38" height="38" rx="8"/><path d="m17 13 14 9-14 9Z"/></g>
+<g transform="translate(829 34)" stroke="#7ee8c2"><circle cx="22" cy="22" r="20"/><path d="m12 22 7 7 14-15"/></g>
+</g>
+<g text-anchor="middle" font-family="Arial, sans-serif">
+<g fill="#f3f6fb" font-size="21" font-weight="bold"><text x="116" y="105">Audyt</text><text x="361" y="105">Inbox</text><text x="606" y="105">Kolejka</text><text x="851" y="105">Review</text></g>
+<g fill="#bdcadb" font-size="16"><text x="116" y="130">Agent szuka luk</text><text x="361" y="130">Wybierasz zadania</text><text x="606" y="130">Agenci pracują</text><text x="851" y="130">Oceniasz zmiany</text></g></g></svg>

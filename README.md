@@ -8,6 +8,8 @@ Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie
 
 ## Od pomysłu do testu w grze
 
+![Audyt, wybór propozycji w Inbox, kolejka i ocena zmian](docs/images/praca.svg)
+
 | Co chcesz zrobić? | Gdzie kliknąć? |
 |---|---|
 | Sprawdzić ostatnie 30 commitów | [Niedokończone](#10-niedokończone) → [Inbox](#2-inbox) |
@@ -44,6 +46,15 @@ Kliknij **Start**. Kursor trafi do pola **Dodatkowy prompt**. Możesz dopisać n
 Obie opcje są domyślnie wyłączone. Kliknij **Uruchom** lub naciśnij **Ctrl + Enter**. Formularz zamknie się, a na tablicy pojawi się link do wątku.
 
 **Zostaw uruchomiony proces, z którego wystartowało zadanie** — Board.cmd lub host pluginu. Po jego zamknięciu tablica nie wznowi automatycznie śledzenia wyniku.
+
+<details>
+<summary>Jak dwa zadania korzystają z osobnych worktree?</summary>
+
+![Dwa worktree utworzone z HEAD, każde z własną oceną](docs/images/worktree.svg)
+
+Oba zadania zaczynają od tego samego commita, jeśli między startami nie zmienisz HEAD. Jeśli drugie wymaga wyniku pierwszego, dodaj zależność i przed jego uruchomieniem scal potrzebne zmiany do gałęzi bazowej.
+
+</details>
 
 ## Skróty
 
@@ -110,52 +121,105 @@ Sprawdzono lokalny interfejs WWW, rezerwacje MCP, tworzenie worktree w Git i pob
 
 ## Narzędzia do pracy nad grą
 
+Zrzuty pokazują lokalną tablicę z przykładowymi zadaniami, testowym modelem i fikcyjnymi wynikami pomiarów. Kliknij obraz, żeby zobaczyć szczegóły.
+
+[Agenci](#1-agenci) · [Inbox](#2-inbox) · [Decyzje](#3-decyzje) · [Playtest](#4-playtest) · [Testy](#5-co-jeszcze-sprawdzić) · [Quick Wins](#6-quick-wins) · [Konflikty](#7-konflikty) · [Przed i po](#8-przed-i-po) · [Kolejka](#9-kolejka) · [Audyt](#10-niedokończone) · [Funkcje](#11-funkcje) · [Wydajność](#12-wydajność)
+
 ### 1. Agenci
 
-Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev). Dla Board.cmd umieść katalog `ai-agent-gamedev` obok `kanban-gamedev`. Dla pluginu zainstalowanego w pamięci podręcznej ustaw zmienną użytkownika `GAME_AGENTS` na pełną ścieżkę do zaufanej kopii i uruchom Codexa ponownie. W formularzu Start wybierz recenzenta lub workflow. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy. Lista pochodzi z lokalnych plików Markdown. Workflow dołącza instrukcje agentów wymienionych po identyfikatorze.
+**Start → Agent** pozwala wybrać recenzenta lub workflow. W przykładzie agent sprawdza, co stanie się ze 100 sztukami rudy, jeśli huta pomieści tylko 20. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy.
+
+<a href="docs/images/01-agenci.png"><img src="docs/images/01-agenci.png" width="500" alt="Wybór recenzenta Feature Completeness i dodatkowe pytanie o pojemność huty"></a>
+
+<details>
+<summary>Jak podłączyć repo agentów?</summary>
+
+Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev). Dla Board.cmd umieść katalog `ai-agent-gamedev` obok `kanban-gamedev`. Dla pluginu zainstalowanego w pamięci podręcznej ustaw zmienną użytkownika `GAME_AGENTS` na pełną ścieżkę do zaufanej kopii i uruchom Codexa ponownie. Lista pochodzi z lokalnych plików Markdown. Workflow dołącza instrukcje agentów wymienionych po identyfikatorze.
+
+</details>
 
 ### 2. Inbox
 
 „Sprawdź przekazywanie rudy z pociągu do huty. Dodaj do Inbox tylko problemy z dowodami”. Przeczytaj ocenę agenta i dodaj uwagę przez **Omów**, zaakceptuj do kolejki lub odrzuć. Pewność to szacunek agenta. Powtarzające się tytuły są odrzucane po normalizacji. Raport z przycisku Start importuje do 20 poprawnych wierszy INBOX.
 
-![Inbox z przykładowymi propozycjami do oceny](inbox-preview.png)
+<a href="docs/images/02-inbox.png"><img src="docs/images/02-inbox.png" width="500" alt="Dwie propozycje z oceną ryzyka, wpływu i pewności"></a>
 
 ### 3. Decyzje
 
 Zapisz np. „W solo da się ukończyć budowę statku bez pomocy drugiego gracza”. Każdy nowy wątek z tablicy otrzyma decyzje swojej gry. Są też dostępne przez MCP.
 
+<a href="docs/images/03-decyzje.png"><img src="docs/images/03-decyzje.png" width="500" alt="Trzy decyzje projektowe dotyczące gry solo i transportu"></a>
+
 ### 4. Playtest
 
 Wybierz **Playtest** i zapisz obserwację z opcjonalnym PNG lub JPEG (do 8 MB). Karta zawiera datę, wersję z Git i commit, jeśli folder jest powiązany. Na Windowsie uruchom Board.cmd i osobno **Playtest.cmd**, wpisz nazwę projektu. **Ctrl + Alt + K** przechwytuje cały ekran główny. Wpisz uwagę lub użyj Win + H. Anulowanie odrzuca zrzut. Zamknij okno skryptu, by wyłączyć skrót. Zrzuty są w lokalnej bazie, poza repo.
+
+<a href="docs/images/04-playtest.png"><img src="docs/images/04-playtest.png" width="500" alt="Notatka z playtestu z dołączonym obrazem"></a>
+
+[↑ Wróć do listy funkcji](#narzędzia-do-pracy-nad-grą)
 
 ### 5. Co jeszcze sprawdzić?
 
 Po Review lub Completed otwórz kartę. Pytania wynikają z tematu, np. przy pociągach o pełny magazyn i zapis gry. Kliknij pytanie, by dodać powiązany test do To Do. To sugestie weryfikacji, nie stwierdzone błędy.
 
+<a href="docs/images/05-testy.png"><img src="docs/images/05-testy.png" width="500" alt="Testy pełnego magazynu i zapisu po rozładunku wagonu"></a>
+
 ### 6. Quick Wins
 
 Zobacz zaakceptowane propozycje bez blokujących zależności. Filtr wymaga niskiego ryzyka, wpływu medium lub high, trudności do 3/10 i pewności od 85%. Najpierw zobaczysz zadania o najwyższym priorytecie.
+
+<a href="docs/images/06-quick-wins.png"><img src="docs/images/06-quick-wins.png" width="500" alt="Dwie zaakceptowane poprawki gotowe do uruchomienia"></a>
 
 ### 7. Konflikty
 
 Wpisz pliki przy edycji karty. Tablica porównuje nazwy z polem Pliki, tytułem i opisem aktywnych zadań. Przy kolizji poczekaj, wybierz worktree albo świadomie uruchom mimo konfliktu. To ostrzeżenie o możliwym nakładaniu zmian. Nie monitoruje edytora ani niezapowiedzianych zmian.
 
+<a href="docs/images/07-konflikt.png"><img src="docs/images/07-konflikt.png" width="500" alt="Konflikt z zadaniem nr 5 w Factory.gd i zaznaczony osobny worktree"></a>
+
 ### 8. Przed i po
 
-Otwórz Review lub Completed, dodaj dwa zrzuty tej samej sceny i przesuń suwak. Zdjęcia o tych samych wymiarach dają najlepsze porównanie. Agent MCP z rezerwacją może przesłać parę przez akcję `pair`. Dla zmian wizualnych wątek z tablicy otrzymuje polecenie skorzystania z dostępnej w projekcie kamery testowej. Importer szuka plików `before.png` oraz `after.png` w `.kanban-captures/<UUID wątku>/`. Katalog można wykluczyć w lokalnym Git. Bez mechanizmu przechwytywania w grze dodaj zdjęcia ręcznie.
+Otwórz Review lub Completed, dodaj dwa zrzuty tej samej sceny i przesuń suwak. Zdjęcia o tych samych wymiarach dają najlepsze porównanie.
+
+<a href="docs/images/08-porownanie.png"><img src="docs/images/08-porownanie.png" width="500" alt="Suwak porównania dwóch demonstracyjnych widoków magazynu"></a>
+
+<details>
+<summary>Skąd agent pobiera obrazy?</summary>
+
+Agent MCP z rezerwacją może przesłać parę przez akcję `pair`. Dla zmian wizualnych wątek z tablicy otrzymuje polecenie skorzystania z dostępnej w projekcie kamery testowej. Importer szuka plików `before.png` oraz `after.png` w `.kanban-captures/<UUID wątku>/`. Katalog można wykluczyć w lokalnym Git. Bez mechanizmu przechwytywania w grze dodaj zdjęcia ręcznie.
+
+</details>
+
+[↑ Wróć do listy funkcji](#narzędzia-do-pracy-nad-grą)
 
 ### 9. Kolejka
 
 Zaznacz do 15 kart lub wybierz **Quick Wins → Uruchom serię**. Domyślnie działają dwa wątki, tylko przy niskim ryzyku, z zatrzymaniem kolejnych startów po trzech błędach. Każdy dostaje osobny worktree. Wyniki trafiają do Review, bez automatycznego scalenia. Wstrzymanie nie przerywa już rozpoczętych zadań. Na noc zostaw włączony jeden proces Board.cmd i komputer. Kolejka żyje w pamięci tego procesu.
 
+<a href="docs/images/09-kolejka.png"><img src="docs/images/09-kolejka.png" width="500" alt="Dwa zaznaczone zadania, limit dwóch wątków i trzech błędów"></a>
+
 ### 10. Niedokończone
 
 Wybierz 1–100 commitów i uruchom audyt. Agent dostaje skrócony log z nazwami plików, znaczniki TODO/FIXME i statusy ostatnich 150 kart. Weryfikuje je w kodzie w trybie odczytu. Propozycje z raportu trafiają do Inbox.
+
+<a href="docs/images/10-audyt.png"><img src="docs/images/10-audyt.png" width="500" alt="Audyt ostatnich 30 commitów"></a>
 
 ### 11. Funkcje
 
 Wpisz tę samą nazwę funkcji na kilku kartach, np. „Pociągi”. **Funkcje** pokazują ukończone karty względem wszystkich zaakceptowanych oraz brakujące zadania. Kliknij grupę, żeby przefiltrować tablicę. Każda karta ma tę samą wagę.
 
+<a href="docs/images/11-funkcje.png"><img src="docs/images/11-funkcje.png" width="500" alt="Postęp prac nad pociągami i interfejsem"></a>
+
 ### 12. Wydajność
 
-Zapisuj rzeczywiste pomiary ręcznie lub przez MCP (`measure`). Używaj tej samej nazwy scenariusza dla tego samego zapisu, trasy, sprzętu i ustawień. Widzisz 200 ostatnich wpisów. Różnice odnoszą się do poprzedniego wpisu o dokładnie tej samej nazwie. Pomarańczowy sygnalizuje spadek FPS lub wzrost zużycia zasobów. Możesz powiązać pomiar z kartą i podać commit worktree. Puste pole commita odczytuje wersję z folderu tablicy. Wątek z tablicy może też zwrócić do pięciu wierszy `BENCH` z danymi JSON. Wtedy wersja pochodzi z katalogu pracy agenta. Aplikacja nie uruchamia wbudowanego benchmarku gry. Porównanie nie rozstrzyga przyczyny zmiany.
+Zapisuj rzeczywiste pomiary ręcznie lub przez MCP (`measure`). Używaj tej samej nazwy scenariusza dla tego samego zapisu, trasy, sprzętu i ustawień. Widzisz 200 ostatnich wpisów. Różnice odnoszą się do poprzedniego wpisu o dokładnie tej samej nazwie. Pomarańczowy sygnalizuje spadek FPS lub wzrost zużycia zasobów.
+
+<a href="docs/images/12-wydajnosc.png"><img src="docs/images/12-wydajnosc.png" width="500" alt="Zmiana FPS, 1% low, RAM i draw calls między wersjami"></a>
+
+<details>
+<summary>Jak przypisać pomiar do wersji gry?</summary>
+
+Możesz powiązać pomiar z kartą i podać commit worktree. Puste pole commita odczytuje wersję z folderu tablicy. Wątek z tablicy może też zwrócić do pięciu wierszy `BENCH` z danymi JSON. Wtedy wersja pochodzi z katalogu pracy agenta. Aplikacja nie uruchamia wbudowanego benchmarku gry. Porównanie nie rozstrzyga przyczyny zmiany.
+
+</details>
+
+[↑ Wróć do listy funkcji](#narzędzia-do-pracy-nad-grą)
