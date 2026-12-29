@@ -37,7 +37,7 @@ async function start(a) {
   return { ...result, cwd: folderFor(a.project) };
 }
 const html = readFileSync(new URL("./board.html", import.meta.url), "utf8");
-const uri = "ui://codex-tasks/board-v3";
+const uri = "ui://codex-tasks/board-v31";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
   "add",
@@ -274,7 +274,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.3.0" },
+        serverInfo: { name: "codex-tasks", version: "0.3.1" },
       };
     case "ping":
       return {};

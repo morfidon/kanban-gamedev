@@ -89,7 +89,7 @@ export function connect(executable = null) {
     listen: (fn) => (listener = fn),
     async init() {
       await call("initialize", {
-        clientInfo: { name: "kanban_gamedev", version: "0.3.0" },
+        clientInfo: { name: "kanban_gamedev", version: "0.3.1" },
       });
       write({ method: "initialized" });
     },

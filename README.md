@@ -14,27 +14,29 @@ Zainstaluj [Node.js 24 LTS](https://nodejs.org/) i [Codex CLI](https://developer
 
 Plugin zgłasza widok MCP Apps w bocznym menu. Wyświetlanie zależy od klienta. Potwierdzono wykrycie narzędzi przez Codex App Server na Linuxie i działanie lokalnego widoku WWW. Natywne menu, skrypty Windows i uruchamianie linków systemowych wymagają sprawdzenia na Twojej instalacji.
 
-## Uruchom zadanie jednym przyciskiem · v0.3.0
+## Uruchom zadanie jednym przyciskiem · v0.3.1
 
-Na gotowej karcie To Do wybierz **▷ Nowy wątek**.
+Na gotowej karcie To Do wybierz **Start**.
 
 1. Sprawdź **Folder projektu**. Przy pierwszym otwarciu tablicy z repo gry skill prosi Codexa o przekazanie bieżącego katalogu. Tablica zapamiętuje go w lokalnej bazie pod nazwą projektu. Jeśli klient nie przekaże ścieżki, wpisz ją raz lub przeciągnij folder gry na Board.cmd (dla domyślnej tablicy Game). Ręczna zmiana w formularzu aktualizuje powiązanie po starcie. Dla każdej gry użyj osobnej nazwy tablicy.
 2. Wybierz model i **Thinking** z listy lokalnego Codexa. Pierwszy wybór to Astra 6.3, jeśli jest dostępna, potem domyślny model Codexa lub pierwszy na liście. Formularz preferuje light lub low. W przeglądarce folder i ostatni wybór są pamiętane osobno dla każdego projektu.
 3. Opcjonalnie dopisz prompt, np. „Zacznij od pomiaru FPS i porównaj tę samą scenę po zmianach”. Trafi tylko do tej rozmowy razem z tytułem i opisem karty.
-4. **Uruchom wątek** rozpoczyna pracę na lokalnym koncie Codexa i może zużywać jego limit. Agent może zmieniać pliki w folderze gry. **Otwórz wątek** prowadzi do rozmowy.
+4. **Uruchom** rozpoczyna pracę na lokalnym koncie Codexa i może zużywać jego limit. Agent może zmieniać pliki w folderze gry. **Otwórz wątek** prowadzi do rozmowy.
 
 ![Formularz z symulowanym modelem testowym](launch-preview.png)
+
+**Skróty** · `N` dodaje zadanie, `/` otwiera wyszukiwanie, `Ctrl + Enter` uruchamia wątek z formularza, `Esc` zamyka okno.
 
 ### Dwie opcje startu
 
 Obie opcje są domyślnie wyłączone przy każdym nowym uruchomieniu.
 
-- **Osobny Git worktree** tworzy gałąź `kanban/task-ID-losowyId` z bieżącego HEAD w katalogu obok repozytorium, np. `Projekt-worktrees/task-3-abc12345`. Jeśli gra leży w podfolderze, agent pracuje w odpowiadającym mu podfolderze worktree. Niezacommitowane i ignorowane pliki nie są kopiowane. Historia karty zawiera folder, gałąź i commit początkowy. Nie ma automatycznego scalania ani kasowania worktree, również po błędzie startu. Listę sprawdzisz przez `git worktree list`.
+- **Osobny worktree** tworzy gałąź `kanban/task-ID-losowyId` z bieżącego HEAD w katalogu obok repozytorium, np. `Projekt-worktrees/task-3-abc12345`. Jeśli gra leży w podfolderze, agent pracuje w odpowiadającym mu podfolderze worktree. Niezacommitowane i ignorowane pliki nie są kopiowane. Historia karty zawiera folder, gałąź i commit początkowy. Nie ma automatycznego scalania ani kasowania worktree, również po błędzie startu. Listę sprawdzisz przez `git worktree list`.
 - **Persistent mode** ustawia natywny cel Codexa przez `thread/goal/set`. Cel obejmuje jedną kartę i dodatkowy prompt. Karta zostaje w In Progress podczas kolejnych tur aktywnego celu. Po zakończeniu celu liczy się raport końcowy. Pauza, blokada lub limit kierują kartę do Blocked. Wymaga klienta z obsługą celów. Pozostaw proces uruchomiony. Po zamknięciu tablica nie wznawia monitorowania sama.
 
 Przetestowano prawdziwy Git, automatyczne podstawienie ścieżki i formularz. Wieloturowy cel sprawdzono na symulowanym App Serverze.
 
-Aktualizacja z v0.1 lub v0.2 wymaga pobrania nowych plików do tego samego katalogu, ponownego uruchomienia Install.cmd i restartu Codexa oraz Board.cmd. Baza pozostaje w katalogu użytkownika.
+Aktualizacja z poprzedniej wersji wymaga pobrania nowych plików do tego samego katalogu, ponownego uruchomienia Install.cmd i restartu Codexa oraz Board.cmd. Baza pozostaje w katalogu użytkownika.
 
 **Podczas pracy** zostaw proces Board.cmd lub host pluginu włączony. Start używa lokalnego Codex App Server z workspace-write i on-request. Przy żądaniu interakcji aplikacja nie udziela zgody automatycznie. Sprawdź Blocked. Po zakończeniu program odczytuje deklarację agenta DONE, REVIEW albo BLOCKED. Brak jednoznacznego wyniku trafia do Review. Aplikacja sama nie potwierdza testów. Przywrócenie karty nie zatrzymuje procesu Codexa. Najpierw zatrzymaj poprzednią pracę.
 
