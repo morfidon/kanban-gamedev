@@ -1,4 +1,4 @@
-const ideasBox = $("#ideas"),
+const ideasBox = $("#peek"),
   ideaInput = $("#thought"),
   ideaList = () =>
     snapshot.tasks?.filter(
@@ -23,11 +23,27 @@ function ideaState() {
   )
     ideaDetail(idea);
 }
+let fullIdeas = false;
+function fullView(on) {
+  fullIdeas = on;
+  archive = false;
+  ideaFilter = "";
+  ideasBox.open = true;
+  renderIdeas();
+}
+$("#allIdeas").onclick = () => fullView(!fullIdeas);
+ideasBox.ontoggle = () => {
+  remember("peek", +ideasBox.open);
+  if (!ideasBox.open) fullIdeas = false;
+  renderIdeas();
+};
 function renderIdeas() {
   if (ideaProject !== project) {
     ideaProject = project;
+    fullIdeas = false;
+    ideasBox.open = pref("peek") === "1";
     archive = false;
-    ideaFilter = "";
+    ideaFilter = pref("category");
     try {
       ideaInput.value = sessionStorage.getItem("thought:" + project) || "";
       $("#autoIdeas").checked =
@@ -51,11 +67,17 @@ function renderIdeas() {
     categories.map((c) => "<option>" + esc(c) + "</option>").join("");
   $("#ideaFilter").value = ideaFilter;
   const q = $("#query").value.toLowerCase().trim();
-  const list = items.filter(
+  let list = items.filter(
     (t) =>
       (!ideaFilter || ideaFilter === t.area) &&
       [t.title, t.area].join(" ").toLowerCase().includes(q),
   );
+  $("#allIdeas").textContent = fullIdeas
+    ? "Pokaż ostatnie"
+    : "Zobacz wszystkie (" + active.length + ")";
+  $("#allIdeas").hidden = !ideas.length;
+  $("#ideas").classList.toggle("full", fullIdeas);
+  if (!fullIdeas) list = list.sort((a, b) => b.id - a.id).slice(0, 3);
   const grouped = categories
     .map((area) => [
       area,
@@ -83,7 +105,7 @@ function renderIdeas() {
         "</div>",
     )
     .join("");
-  $("#ideaControls").hidden = !ideas.length;
+  $("#ideaControls").hidden = !fullIdeas || !ideas.length;
   $("#ideaFilter").hidden = categories.length < 2 && !ideaFilter;
   ideaState();
 }
@@ -221,6 +243,7 @@ $("#ideaGroups").onclick = (e) => {
 };
 $("#ideaFilter").onchange = (e) => {
   ideaFilter = e.target.value;
+  remember("category", ideaFilter);
   renderIdeas();
 };
 $("#archive").onclick = () => {
@@ -264,6 +287,7 @@ $("#captureIdea").onsubmit = async (e) => {
     ideaFilter = "";
     $("#query").value = "";
     saveFilters();
+    ideasBox.open = true;
     ideaInput.focus();
     await load();
   } catch (err) {
