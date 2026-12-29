@@ -158,9 +158,10 @@ export async function launch(a, run, open = connect) {
       model,
       ephemeral: false,
       approvalPolicy: "on-request",
-      sandbox: "workspace-write",
+      sandbox: a.review ? "read-only" : "workspace-write",
     });
     const agent =
+      (a.reviewer ? a.reviewer + " · " : "") +
       m.label +
       " · " +
       (effort || "auto") +
@@ -225,7 +226,8 @@ export async function launch(a, run, open = connect) {
       }
     });
     const text = [
-      "Zrealizuj zadanie #" +
+      a.review,
+      (a.review ? "Przeprowadź audyt dla zadania #" : "Zrealizuj zadanie #") +
         id +
         " w projekcie " +
         project +

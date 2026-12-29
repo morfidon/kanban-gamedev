@@ -1,4 +1,5 @@
 import { directory } from "./project.mjs";
+import { reviewers, brief } from "./reviewers.mjs";
 import { launch } from "./launch.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -32,11 +33,17 @@ function folderFor(project) {
   );
 }
 async function start(a) {
-  const result = await launch(a, run);
+  const result = await launch({ ...a, review: brief(a.reviewer) }, run);
+  if (a.op === "models") result.reviewers = [...reviewers().keys()].sort();
   if (a.op === "start") remember(a.project, a.cwd, true);
   return { ...result, cwd: folderFor(a.project) };
 }
-const html = readFileSync(new URL("./board.html", import.meta.url), "utf8");
+const html = readFileSync(
+  new URL("./board.html", import.meta.url),
+  "utf8",
+).replace("/*studio*/", () =>
+  readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
+);
 const uri = "ui://codex-tasks/board-v31";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
@@ -259,6 +266,7 @@ const launcher = {
       cwd: str,
       model: str,
       effort: str,
+      reviewer: str,
       extra: str,
       worktree: { type: "boolean" },
       persistent: { type: "boolean" },

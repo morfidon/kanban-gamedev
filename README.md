@@ -96,3 +96,9 @@ node plugins/codex-tasks/tasks.mjs --web
 Sprawdzono lokalny interfejs WWW, rezerwacje MCP, tworzenie worktree w Git i pobieranie modeli. Uruchamianie wątku i wieloturowy cel przetestowano na symulowanym serwerze. Natywny widok MCP Apps, skrypty Windows i otwieranie rozmów wymagają sprawdzenia na docelowej instalacji.
 
 </details>
+
+## Narzędzia do pracy nad grą
+
+### 1. Agenci
+
+Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev) obok tego repo albo ustaw `GAME_AGENTS` na pełną ścieżkę do zaufanej kopii i uruchom tablicę ponownie. W formularzu Start wybierz recenzenta lub workflow. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy. Lista pochodzi z lokalnych plików Markdown. Workflow dołącza instrukcje agentów wymienionych po identyfikatorze.

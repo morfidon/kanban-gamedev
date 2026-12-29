@@ -178,6 +178,13 @@
       margin: 0;
     }
 
+    [hidden] {
+      display: none;
+    }
+    #panels button {
+      font-size: 13px;
+      padding: 6px 10px;
+    }
     .pair,
     .options {
       display: grid;
@@ -301,6 +308,7 @@
     </button>
   </nav>
   <p id="error" role="alert"></p>
+  <header id="panels" style="margin-bottom: 16px; gap: 6px"></header>
   <main></main>
   <dialog></dialog>
   <div id="notice" role="status"></div>
@@ -384,6 +392,7 @@
       previous = state;
       $("#error").textContent = "";
       tasks = r.tasks;
+      studioDraw(r);
       $("#projects").innerHTML = [...new Set([project, ...r.projects])]
         .map((x) => "<option>" + esc(x) + "</option>")
         .join("");
@@ -496,7 +505,7 @@
         '<form><label>Folder<input id="cwd" required placeholder="D:\\Gry\\Projekt" value="' +
         esc(pref.cwd) +
         `"></label>
-        <div class="pair"><label>Model<select id="model"><option>Łączenie…</option></select></label>
+        <label id="reviewLabel" hidden>Agent<select id="reviewer"><option value="">Automatyczny</option></select></label><div class="pair"><label>Model<select id="model"><option>Łączenie…</option></select></label>
         <label>Thinking<select id="effort"></select></label></div>
         <div class="options">
           <label class="flag" title="Nowa gałąź z HEAD, bez niezacommitowanych zmian"><input type="checkbox" id="worktree">Osobny worktree</label>
@@ -520,9 +529,14 @@
       };
 
       try {
-        const { models, cwd } = await api({ op: "models" });
+        const { models, cwd, reviewers = [] } = await api({ op: "models" });
         if (!go.isConnected) return;
         if (cwd && $("#cwd").value === (pref.cwd || "")) $("#cwd").value = cwd;
+        $("#reviewLabel").hidden = !reviewers.length;
+        for (const x of reviewers)
+          $("#reviewer").add(
+            new Option(x.replaceAll("-", " ") + " · audyt", x),
+          );
         const selected =
           models.find((m) => m.id === pref.model) ||
           models.find((m) =>
@@ -571,6 +585,7 @@
             const r = await api({
               ...opts,
               op: "start",
+              reviewer: $("#reviewer").value,
               worktree: $("#worktree").checked,
               persistent: $("#persistent").checked,
               id: t.id,
@@ -769,6 +784,7 @@
         embed ? 15000 : 3000,
       );
     }
+    /*studio*/
     start().catch(fail);
   </script>
 </html>
