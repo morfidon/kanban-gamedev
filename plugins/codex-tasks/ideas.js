@@ -41,6 +41,9 @@ ideasBox.ontoggle = () => {
   renderIdeas();
 };
 function renderIdeas() {
+  repaint(paintIdeas);
+}
+function paintIdeas() {
   if (ideaProject !== project) {
     ideaProject = project;
     fullIdeas = false;
@@ -98,25 +101,30 @@ function renderIdeas() {
         .sort((a, b) => Number(!!b.star) - Number(!!a.star) || b.id - a.id),
     ])
     .filter((x) => x[1].length);
-  $("#ideaGroups").innerHTML = grouped
-    .map(
-      ([area, rows]) =>
-        '<div class="ideaGroup"><h3>' +
-        areaBadge(area) +
-        " <small>" +
-        rows.length +
-        "</small></h3>" +
-        rows
-          .map(
-            (t) => `<div class="thought" draggable="true" data-i="${t.id}">
+  patchList(
+    $("#ideaGroups"),
+    grouped
+      .map(
+        ([area, rows]) =>
+          '<div class="ideaGroup" data-area="' +
+          esc(area) +
+          '"><h3>' +
+          areaBadge(area) +
+          " <small>" +
+          rows.length +
+          "</small></h3>" +
+          rows
+            .map(
+              (t) => `<div class="thought" draggable="true" data-i="${t.id}">
  <button data-idea="open" class="ideaText">${t.star ? "★ " : ""}${esc(t.title)}</button>
  ${waiting(t) ? "<small>" + (t.pendingAI === "sort" ? "AI dobiera kategorię…" : "AI rozwija pomysł…") + "</small>" : t.aiError || t.pendingAI ? "<small>AI niedostępne · zapisano lokalnie</small>" : ""}
  <div>${archive ? '<button data-idea="restoreIdea">Przywróć</button>' : '<button data-idea="expand">' + (t.variants ? "3 warianty" : "Rozwiń") + '</button><button data-idea="promote">→ To Do</button>'}</div></div>`,
-          )
-          .join("") +
-        "</div>",
-    )
-    .join("");
+            )
+            .join("") +
+          "</div>",
+      )
+      .join(""),
+  );
   $("#ideaControls").hidden = !fullIdeas || !ideas.length;
   $("#ideaFilter").hidden = categories.length < 2 && !ideaFilter;
   ideaState();

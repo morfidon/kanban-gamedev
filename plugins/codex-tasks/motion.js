@@ -1,0 +1,164 @@
+// All motion is decorative. State changes never wait for an animation.
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const modes = {
+  subtle: "Subtelny",
+  dynamic: "Dynamiczny",
+  minimal: "Minimalny",
+  off: "Wyłączony",
+};
+const mode = () => (reduced.matches ? "off" : pref("motion", "subtle"));
+const moving = () =>
+  !document.hidden && mode() !== "off" && !!Element.prototype.animate;
+const detailed = () => moving() && mode() !== "minimal";
+function syncMotion() {
+  document.body.dataset.motion = mode();
+  for (const a of document.getAnimations())
+    if (a.id.startsWith("kg-")) a.cancel();
+}
+reduced.addEventListener("change", syncMotion);
+function play(el, frames, duration = 200, channel = "move", delay = 0) {
+  if (!el || !moving()) return;
+  const id = "kg-" + channel;
+  for (const a of el.getAnimations()) if (a.id === id) a.cancel();
+  const minimal = mode() === "minimal";
+  return el.animate(minimal ? [{ opacity: 0.72 }, { opacity: 1 }] : frames, {
+    id,
+    duration: minimal ? 85 : duration,
+    delay: minimal ? 0 : delay,
+    fill: "backwards",
+    easing:
+      mode() === "dynamic" && channel === "move"
+        ? "cubic-bezier(.2,.82,.22,1.12)"
+        : "cubic-bezier(.22,.75,.22,1)",
+  });
+}
+function fadeIn(el, ms = 180) {
+  return play(el, [{ opacity: 0 }, { opacity: 1 }], ms, "fade");
+}
+function pulse(el, color = "#75edbe") {
+  play(
+    el,
+    [
+      { boxShadow: "inset 0 0 0 2px " + color, backgroundColor: color + "33" },
+      { boxShadow: "inset 0 0 0 0 transparent" },
+    ],
+    790,
+    "pulse",
+  );
+}
+// Reconcile the two lists by stable IDs. Keep unchanged descendants and
+// active text fields in place even during a poll from another worker.
+function nodeKey(el) {
+  if (el.nodeType !== 1) return "#text";
+  const d = el.dataset;
+  return el.tagName + ":" + (d.id ?? d.i ?? d.group ?? d.lane ?? d.area ?? "");
+}
+function patchList(root, markup) {
+  const template = document.createElement("template");
+  template.innerHTML = markup;
+  const cards = new Map(
+    [...root.querySelectorAll("article,.thought")].map((x) => [nodeKey(x), x]),
+  );
+  function sync(host, source) {
+    const old = [...host.childNodes],
+      available = new Map();
+    for (const el of old) {
+      const k = nodeKey(el);
+      if (!available.has(k)) available.set(k, []);
+      available.get(k).push(el);
+    }
+    const keep = new Set();
+    let cursor = host.firstChild;
+    for (const next of [...source.childNodes]) {
+      const k = nodeKey(next);
+      let el = available.get(k)?.shift() || cards.get(k);
+      if (!el) el = next.cloneNode(false);
+      keep.add(el);
+      if (el !== cursor) host.insertBefore(el, cursor);
+      if (next.nodeType === 3) {
+        if (el.data !== next.data) el.data = next.data;
+      } else {
+        for (const a of [...el.attributes])
+          if (!next.hasAttribute(a.name)) el.removeAttribute(a.name);
+        for (const a of next.attributes)
+          if (el.getAttribute(a.name) !== a.value)
+            el.setAttribute(a.name, a.value);
+        if (!(
+          el.matches("article") &&
+          el.querySelector("input:focus:not([readonly])")
+        ))
+          sync(el, next);
+      }
+      cursor = el.nextSibling;
+    }
+    for (const el of old)
+      if (!keep.has(el) && el.parentNode === host) el.remove();
+  }
+  sync(root, template.content);
+}
+function frame() {
+  const map = new Map();
+  for (const el of document.querySelectorAll(
+    "main article,#ideaGroups .thought",
+  )) {
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+    map.set(+(el.dataset.id || el.dataset.i), {
+      el,
+      rect,
+      lane: el.closest("section")?.dataset.lane ?? "Idea",
+      area: el.closest(".ideaGroup")?.dataset.area,
+      note: el.querySelector(".activity")?.textContent,
+      count: el.querySelector(".fileCount")?.textContent,
+    });
+  }
+  return map;
+}
+let drawnProject,
+  painting = false;
+function repaint(fn) {
+  if (painting) return fn();
+  const change = drawnProject !== project;
+  if (change) syncMotion();
+  const before = !change && moving() ? frame() : null;
+  painting = true;
+  try {
+    fn();
+  } finally {
+    painting = false;
+  }
+  if (change && drawnProject) fadeIn($("main"));
+  drawnProject = project;
+  if (!before) return;
+  for (const { el } of before.values())
+    for (const a of el.getAnimations()) if (a.id === "kg-move") a.cancel();
+  const after = frame();
+  for (const [id, item] of after) {
+    const old = before.get(id),
+      { el, rect } = item;
+    if (rect.top > innerHeight + 100 || rect.bottom < -100) continue;
+    if (!old) {
+      fadeIn(el);
+      continue;
+    }
+    const dx = old.rect.left - rect.left,
+      dy = old.rect.top - rect.top;
+    const scale = old.rect.width / rect.width;
+    if (Math.abs(dx) + Math.abs(dy) > 1 || Math.abs(scale - 1) > 0.01) {
+      const cross = old.lane !== item.lane || old.area !== item.area;
+      play(
+        el,
+        [
+          {
+            transformOrigin: "top left",
+            transform:
+              "translate(" + dx + "px," + dy + "px) scaleX(" + scale + ")",
+            zIndex: 4,
+          },
+          { transformOrigin: "top left", transform: "none", zIndex: 4 },
+        ],
+        cross ? 320 : 210,
+      );
+    }
+  }
+}

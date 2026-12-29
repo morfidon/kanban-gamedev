@@ -288,6 +288,9 @@ async function start(a) {
   return { ...result, ...cfg, branch: cfg.env ? branchOf(cfg.cwd) : "" };
 }
 const html = readFileSync(new URL("./board.html", import.meta.url), "utf8")
+  .replace("/*motion*/", () =>
+    readFileSync(new URL("./motion.js", import.meta.url), "utf8"),
+  )
   .replace("/*ideas*/", () =>
     readFileSync(new URL("./ideas.js", import.meta.url), "utf8"),
   )

@@ -510,6 +510,19 @@ function settings(create = false, after) {
     options.innerHTML =
       '<label class="flag"><input type="checkbox" id="dense">Widok kompaktowy</label><label class="flag" title="Korzysta z limitu Codexa"><input type="checkbox" id="autoPref">Kategoria AI dla pomysłów</label><label class="flag"><input type="checkbox" id="sound">Dźwięk nowych alertów</label>';
     modal.querySelector("form").after(options);
+    const select = document.createElement("label");
+    select.innerHTML =
+      'Animacje<select id="motion">' +
+      Object.entries(modes)
+        .map(([v, n]) => '<option value="' + v + '">' + n + "</option>")
+        .join("") +
+      "</select><small>Systemowe ograniczenie ruchu wyłącza animacje.</small>";
+    options.append(select);
+    $("#motion").value = pref("motion", "subtle");
+    $("#motion").onchange = (e) => {
+      remember("motion", e.target.value);
+      syncMotion();
+    };
     $("#dense").checked = pref("dense") === "1";
     $("#dense").onchange = (e) => {
       remember("dense", +e.target.checked);

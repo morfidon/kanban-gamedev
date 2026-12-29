@@ -679,6 +679,14 @@
     #panels .current svg {
       color: #75edbe;
     }
+    main article,
+    .thought {
+      position: relative;
+    }
+    body[data-motion="off"] * {
+      animation: none !important;
+      transition: none !important;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -890,6 +898,9 @@
         : "";
     }
     function render() {
+      repaint(paintBoard);
+    }
+    function paintBoard() {
       renderIdeas();
       attention();
       const focus = pref("focus") === "1";
@@ -910,70 +921,69 @@
             .sort((a, b) => a.priority - b.priority || a.id - b.id)
             .slice(0, 3),
         ];
-      $("main").innerHTML = [
-        "To Do",
-        "In Progress",
-        "Blocked",
-        "Review",
-        "Completed",
-      ]
-        .map((s, i) => {
-          if (focus && i > 1) return "";
-          const items = list
-            .filter((t) => t.status === s)
-            .sort((a, b) =>
-              i === 4
-                ? doneAt(b).localeCompare(doneAt(a))
-                : a.priority - b.priority,
+      patchList(
+        $("main"),
+        ["To Do", "In Progress", "Blocked", "Review", "Completed"]
+          .map((s, i) => {
+            if (focus && i > 1) return "";
+            const items = list
+              .filter((t) => t.status === s)
+              .sort((a, b) =>
+                i === 4
+                  ? doneAt(b).localeCompare(doneAt(a))
+                  : a.priority - b.priority,
+              );
+            if (!items.length && [2, 3].includes(i)) return "";
+            return (
+              '<section data-lane="' +
+              s +
+              '" style="--tone:' +
+              ["#a8b5c8", "#71b9ff", "#ff997c", "#ffcc75", "#73e4bd"][i] +
+              '"><h3>' +
+              s +
+              "　<small>" +
+              items.length +
+              "</small></h3>" +
+              (renderGroup(i, items, (t) => {
+                const wait = t.depends.filter(
+                  (id) => tasks.find((x) => x.id === id).status !== "Completed",
+                );
+                return (
+                  '<article tabindex="0" data-id="' +
+                  t.id +
+                  '">' +
+                  (i === 0 && !wait.length
+                    ? '<button class="launch" aria-label="Nowy wątek dla #' +
+                      t.id +
+                      '">Start</button>'
+                    : "") +
+                  "<small><em>P" +
+                  t.priority +
+                  "</em>" +
+                  areaBadge(t.area) +
+                  esc(t.feature ? " · " + t.feature : "") +
+                  " · #" +
+                  t.id +
+                  "</small><strong>" +
+                  esc(t.title) +
+                  "</strong><aside>" +
+                  esc(
+                    t.conflicts?.length
+                      ? "⚠ " + t.conflicts.join(", ")
+                      : t.agent || "",
+                  ) +
+                  (wait.length ? " Czeka na #" + wait.join(", #") : "") +
+                  "</aside>" +
+                  progressCard(t) +
+                  (cloudLink(t.cloudId) || link(t.thread)) +
+                  "</article>"
+                );
+              }) || "<small>Brak zadań</small>") +
+              "</section>"
             );
-          if (!items.length && [2, 3].includes(i)) return "";
-          return (
-            '<section style="--tone:' +
-            ["#a8b5c8", "#71b9ff", "#ff997c", "#ffcc75", "#73e4bd"][i] +
-            '"><h3>' +
-            s +
-            "　<small>" +
-            items.length +
-            "</small></h3>" +
-            (renderGroup(i, items, (t) => {
-              const wait = t.depends.filter(
-                (id) => tasks.find((x) => x.id === id).status !== "Completed",
-              );
-              return (
-                '<article tabindex="0" data-id="' +
-                t.id +
-                '">' +
-                (i === 0 && !wait.length
-                  ? '<button class="launch" aria-label="Nowy wątek dla #' +
-                    t.id +
-                    '">Start</button>'
-                  : "") +
-                "<small><em>P" +
-                t.priority +
-                "</em>" +
-                areaBadge(t.area) +
-                esc(t.feature ? " · " + t.feature : "") +
-                " · #" +
-                t.id +
-                "</small><strong>" +
-                esc(t.title) +
-                "</strong><aside>" +
-                esc(
-                  t.conflicts?.length
-                    ? "⚠ " + t.conflicts.join(", ")
-                    : t.agent || "",
-                ) +
-                (wait.length ? " Czeka na #" + wait.join(", #") : "") +
-                "</aside>" +
-                progressCard(t) +
-                (cloudLink(t.cloudId) || link(t.thread)) +
-                "</article>"
-              );
-            }) || "<small>Brak zadań</small>") +
-            "</section>"
-          );
-        })
-        .join("");
+          })
+          .join(""),
+      );
     }
     async function startCard(t) {
       if (!snapshot.valid) return settings(false, () => startCard(t));
@@ -1437,6 +1447,7 @@
         embed ? 15000 : 3000,
       );
     }
+    /*motion*/
     /*studio*/
     /*ideas*/
 
@@ -1757,7 +1768,7 @@
       };
       input.onkeydown = async (e) => {
         e.stopPropagation();
-        if (e.key === "Escape") return render();
+        if (e.key === "Escape") return input.blur();
         if (e.key === "Enter" && input.value.trim()) {
           input.readOnly = true;
           try {
