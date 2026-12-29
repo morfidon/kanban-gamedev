@@ -11,7 +11,8 @@ const home = mkdtempSync(join(tmpdir(), "board-flow-"));
 import { DatabaseSync } from "node:sqlite";
 const db = new DatabaseSync(join(home, "tasks.db"));
 db.exec("CREATE TABLE boards(project TEXT PRIMARY KEY,data TEXT NOT NULL)");
-const rows = Array.from({ length: 11500 }, (_, i) => {
+const size = process.env.STRESS ? 50000 : 11500;
+const rows = Array.from({ length: size }, (_, i) => {
   const status = i < 500 ? "To Do" : i < 1500 ? "Idea" : "Completed";
   const at = new Date(Date.UTC(2025, 0, 1 + (i % 100))).toISOString();
   return {
@@ -24,7 +25,7 @@ const rows = Array.from({ length: 11500 }, (_, i) => {
     files: "path" + i,
     details: "Przetestuj pełny wagon",
     history: [
-      { action: "add", status, at, note: "" },
+      { action: "add", status, at, note: i === 1700 ? "Sekret archiwum" : "" },
       {
         action: status === "Completed" ? "complete" : "note",
         status,
@@ -66,7 +67,8 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(90000);
   await p.addInitScript(() => {
-    window.setInterval = () => 0;
+    const timer = window.setInterval;
+    window.setInterval = (cb, ms) => (ms === 16 ? timer(cb, ms) : 0);
     window.EventSource = undefined;
   });
   await p.goto(url);
@@ -76,6 +78,10 @@ try {
     await p.evaluate(() => Math.round(performance.now())),
     "articles",
     await p.locator("article").count(),
+  );
+  assert.equal(
+    await p.evaluate(() => tasks.find((t) => t.id === 1701).eventCount),
+    2,
   );
   if (process.env.LIVE) {
     const metrics = await p.evaluate(async () => {
@@ -103,6 +109,13 @@ try {
     );
   }
   const measurements = await p.evaluate(async () => {
+    const gaps = [];
+    let then = performance.now();
+    const timer = setInterval(() => {
+      let now = performance.now();
+      gaps.push(now - then);
+      then = now;
+    }, 16);
     const idle = [],
       filter = [];
     for (let n = 0; n < 5; n++) {
@@ -112,10 +125,13 @@ try {
       now = performance.now();
       document.querySelector("#query").value =
         n % 2 ? "Transport rudy 4" : "Transport rudy 17";
-      render();
+      await render();
       void document.body.offsetHeight;
       filter.push(Math.round(performance.now() - now));
+      if (!n) window.cold = filter[0];
     }
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    clearInterval(timer);
     const median = (values) => values.sort((a, b) => a - b)[2];
     return {
       firstRenderMs: Math.round(
@@ -124,27 +140,107 @@ try {
           .find((x) => x.name === "first-contentful-paint")?.startTime || 0,
       ),
       idleMs: median(idle),
+      maxGap: Math.round(Math.max(...gaps)),
       filterMs: median(filter),
+      cold: window.cold,
+      samples: filter,
       idleBytes: performance.getEntriesByType("resource").at(-1)
         .decodedBodySize,
     };
   });
   console.log(measurements);
+  assert.equal(measurements.idleBytes, 0);
+  if (process.env.BUDGET) {
+    assert(measurements.filterMs < (size > 12000 ? 300 : 150), "Filter median");
+    assert(
+      measurements.cold < (size > 12000 ? 4500 : 2000),
+      "First full search",
+    );
+    assert(
+      measurements.maxGap < (size > 12000 ? 900 : 500),
+      "Main thread stalled",
+    );
+  }
+  assert(await p.evaluate(() => !!archiveSearch?.ids));
+  await p.fill("#query", "Sekret archiwum");
+  await p.waitForSelector('article[data-id="1701"]');
+  await p.click('article[data-id="1701"] strong');
+  await p.waitForSelector('dialog:has-text("Sekret archiwum")');
+  await p.keyboard.press("Escape");
+  await p.fill("#query", "Transport rudy 4");
+  await p.waitForSelector("[data-deferred]", { state: "attached" });
+  assert(
+    await p.evaluate(() => {
+      const el = document.querySelector("[data-deferred]").closest("details");
+      el.querySelector("summary").focus();
+      return !!el.querySelector("article");
+    }),
+  );
+  async function switchBoards() {
+    await p.evaluate(async () => {
+      for (const name of ["Empty", "Game"]) {
+        project = name;
+        previousViewReset();
+        remember("query", "");
+        await load();
+        if (snapshot.project !== name || archiveSearch)
+          throw Error("Stale project");
+      }
+    });
+    assert.equal(await p.evaluate(() => snapshot.tasks.length), size);
+  }
+  await switchBoards();
+  await switchBoards();
+  if (!process.env.STRESS) {
+    await p.evaluate(() => {
+      window.Worker = undefined;
+    });
+    await p.fill("#query", "Sekret archiwum");
+    await p.waitForSelector('article[data-id="1701"]');
+    await switchBoards();
+  }
+  console.log("PASS lazy archive search, keyboard access and project changes");
   if (process.env.SOAK) {
     const cdp = await p.context().newCDPSession(p);
+    const wall = process.env.SOAK === "8h";
+    const count = process.env.SOAK === "quick" ? 12 : 1200;
+    const start = Date.now();
+    const samples = [];
     for (let step = 0; step <= 8; step++) {
-      if (step)
-        await p.evaluate(async () => {
-          for (let n = 0; n < 1200; n++) await load();
-        });
+      if (step) {
+        for (let batch = 0; batch < count; batch += 12) {
+          if (wall) {
+            for (let i = 1; i <= 12; i++) {
+              const due = start + ((step - 1) * count + batch + i) * 3000;
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.max(0, due - Date.now())),
+              );
+              await p.evaluate(() => load());
+            }
+          } else
+            await p.evaluate(async () => {
+              for (let n = 0; n < 12; n++) await load();
+            });
+        }
+        await switchBoards();
+      }
       await cdp.send("HeapProfiler.collectGarbage");
       const { usedSize } = await cdp.send("Runtime.getHeapUsage");
-      console.log({
-        polls: step * 1200,
+      samples.push({
+        polls: step * count,
         usedSize,
         nodes: await p.locator("*").count(),
       });
+      console.log(samples.at(-1));
     }
+    assert(
+      samples.at(-1).usedSize < samples[2].usedSize * 1.35 + 8000000,
+      "Retained heap growth",
+    );
+    assert(
+      samples.at(-1).nodes <= samples[2].nodes + 50,
+      "Unexpected DOM growth",
+    );
   }
   assert.deepEqual(errors, []);
 } finally {

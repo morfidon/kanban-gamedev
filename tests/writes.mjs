@@ -11,7 +11,8 @@ const home = mkdtempSync(join(tmpdir(), "board-flow-"));
 import { DatabaseSync } from "node:sqlite";
 const db = new DatabaseSync(join(home, "tasks.db"));
 db.exec("CREATE TABLE boards(project TEXT PRIMARY KEY,data TEXT NOT NULL)");
-const rows = Array.from({ length: 11500 }, (_, i) => {
+const size = process.env.STRESS ? 50000 : 11500;
+const rows = Array.from({ length: size }, (_, i) => {
   const status = i < 500 ? "To Do" : i < 1500 ? "Idea" : "Completed";
   const at = new Date(Date.UTC(2025, 0, 1 + (i % 100))).toISOString();
   return {
@@ -82,7 +83,7 @@ try {
     return { ...data, bytes: Buffer.byteLength(text) };
   }
   const jobs = [];
-  for (let id = 1; id <= 10; id++) {
+  for (let id = 1; id <= (process.env.STRESS ? 20 : 10); id++) {
     const { key } = await request({
       action: "claim",
       id,
@@ -98,7 +99,7 @@ try {
     "bytes",
     initial.bytes,
   );
-  assert.equal(initial.tasks.length, 11500);
+  assert.equal(initial.tasks.length, size);
   assert.equal(await request(), null);
   for (let n = 0; n < 3; n++) {
     let now = performance.now();
@@ -112,8 +113,13 @@ try {
       bytes: update.bytes,
       count: update.tasks.length,
     });
+    if (process.env.BUDGET) {
+      assert(batch < 1500, "Concurrent write budget");
+      assert(update.bytes < 65536, "Delta payload budget");
+      assert(revision != null);
+    }
     if (revision != null) {
-      assert.equal(update.tasks.length, 10);
+      assert.equal(update.tasks.length, jobs.length);
       assert(
         update.tasks.every(
           (t) => !t.key && t.history.at(-1).note === "Test " + n,

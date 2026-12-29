@@ -89,7 +89,26 @@ try {
   await p.fill("#thought", "Wagon");
   await p.press("#thought", "Enter");
   await p.waitForSelector('[data-i="5"]');
-  await p.dragAndDrop('[data-i="5"]', "main section:first-child");
+  const thought = await p.locator('[data-i="5"]').boundingBox();
+  const lane = await p.locator("main section:first-child").boundingBox();
+  await p.mouse.move(thought.x + 10, thought.y + 10);
+  await p.mouse.down();
+  await p.mouse.move(lane.x + 20, lane.y + 20, { steps: 10 });
+  await p.waitForFunction(() => !!dragged);
+  const added = await act("add", {
+    title: "Aktualizacja podczas przeciągania",
+  });
+  await p.waitForFunction(() => dirty);
+  assert(
+    await p.evaluate(
+      () =>
+        !!dragged &&
+        !tasks.some((t) => t.title === "Aktualizacja podczas przeciągania"),
+    ),
+  );
+  await p.mouse.move(lane.x + 24, lane.y + 24);
+  await p.mouse.up();
+  await p.waitForSelector('article[data-id="' + added.selected + '"]');
   await p.waitForSelector('article[data-id="5"]');
   await p.keyboard.press("Control+z");
   await p.waitForSelector('[data-i="5"]');
@@ -211,6 +230,25 @@ try {
       3,
     );
     assert(!full.tasks.some((t) => t.key));
+    await p.evaluate(() => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      if (stream) throw Error("Hidden stream still connected");
+    });
+    await rpc("note", {
+      id: first.selected,
+      key: job.key,
+      note: "Po powrocie",
+    });
+    await p.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await p.waitForSelector(".activity:has-text('Po powrocie')");
+    await p.waitForFunction(() => stream?.readyState === 1);
     await p.evaluate(() => stream.close());
     await rpc("complete", { id: first.selected, key: job.key, note: "OK" });
     await p.waitForFunction(
