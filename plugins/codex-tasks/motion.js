@@ -77,6 +77,15 @@ function patchList(root, markup) {
     for (const next of [...source.childNodes]) {
       const k = nodeKey(next);
       let el = available.get(k)?.shift() || cards.get(k);
+      if (
+        !el &&
+        (next.nodeType === 3 ||
+          next.matches("article,.thought") ||
+          !next.childNodes.length)
+      ) {
+        host.insertBefore(next, cursor);
+        continue;
+      }
       if (!el) el = next.cloneNode(false);
       keep.add(el);
       if (el !== cursor) host.insertBefore(el, cursor);
@@ -124,8 +133,10 @@ let drawnProject,
 function repaint(fn) {
   if (painting) return fn();
   const change = drawnProject !== project;
+  const bulk = $("#query").value !== repaint.query && tasks.length > 500;
+  repaint.query = $("#query").value;
   if (change) syncMotion();
-  const before = !change && !away && moving() ? frame() : null;
+  const before = !bulk && !change && !away && moving() ? frame() : null;
   painting = true;
   try {
     fn();
@@ -134,6 +145,7 @@ function repaint(fn) {
   }
   if (change && drawnProject) fadeIn($("main"));
   drawnProject = project;
+  if (bulk && !change && !away) fadeIn($("main"), 110);
   if (!before) return;
   for (const { el } of before.values())
     for (const a of el.getAnimations()) if (a.id === "kg-move") a.cancel();
