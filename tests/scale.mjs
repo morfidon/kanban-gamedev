@@ -67,6 +67,7 @@ try {
   p.setDefaultTimeout(90000);
   await p.addInitScript(() => {
     window.setInterval = () => 0;
+    window.EventSource = undefined;
   });
   await p.goto(url);
   await p.waitForSelector("main section");
@@ -76,6 +77,31 @@ try {
     "articles",
     await p.locator("article").count(),
   );
+  if (process.env.LIVE) {
+    const metrics = await p.evaluate(async () => {
+      const { key } = await api({
+        action: "claim",
+        id: 1,
+        thread: crypto.randomUUID(),
+      });
+      await load();
+      const values = [];
+      for (let n = 0; n < 7; n++) {
+        await api({ action: "note", id: 1, key, note: "Test " + n });
+        const now = performance.now();
+        await load();
+        void document.body.offsetHeight;
+        values.push(Math.round(performance.now() - now));
+      }
+      return values;
+    });
+    console.log(
+      "update ms",
+      metrics,
+      "median",
+      metrics.slice().sort((a, b) => a - b)[3],
+    );
+  }
   const measurements = await p.evaluate(async () => {
     const idle = [],
       filter = [];

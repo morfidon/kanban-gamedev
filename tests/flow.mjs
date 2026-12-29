@@ -1,5 +1,6 @@
 // Optional browser smoke test. Run with Playwright and its Chromium installed.
 import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -161,6 +162,69 @@ try {
   console.log(
     "PASS idle HTTP, external commit, collapsed history, drafts, keyboard and responsive layouts",
   );
+  // Independent process, same database. No explicit calls to load().
+  await p.waitForFunction(() => stream?.readyState === 1);
+  const worker = spawn(process.execPath, ["plugins/codex-tasks/tasks.mjs"], {
+    env: { ...process.env, TASK_HOME: home },
+  });
+  const replies = createInterface({ input: worker.stdout })[
+    Symbol.asyncIterator
+  ]();
+  let seq = 0;
+  async function rpc(action, args) {
+    worker.stdin.write(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: ++seq,
+        method: "tools/call",
+        params: {
+          name: action ? "task" : "board",
+          arguments: { project: "Game", action, ...args },
+        },
+      }) + "\n",
+    );
+    const result = JSON.parse((await replies.next()).value).result;
+    assert(!result.isError, JSON.stringify(result.content).slice(0, 200));
+    return result.structuredContent;
+  }
+  try {
+    const first = await rpc("add", { title: "Lokomotywa", files: "Rail.gd" });
+    const second = await rpc("add", { title: "Tor", files: "Rail.gd" });
+    await p.waitForSelector('article[data-id="' + second.selected + '"]');
+    const job = await rpc("claim", {
+      id: first.selected,
+      thread: randomUUID(),
+    });
+    await p.waitForFunction(
+      (id) => tasks.find((t) => t.id === id)?.conflicts.length === 1,
+      second.selected,
+    );
+    await rpc("note", {
+      id: first.selected,
+      key: job.key,
+      note: "Kontrola szyn",
+    });
+    await p.waitForSelector(".activity:has-text('Kontrola szyn')");
+    const full = await rpc(null, {});
+    assert.equal(
+      full.tasks.find((x) => x.id === first.selected).history.length,
+      3,
+    );
+    assert(!full.tasks.some((t) => t.key));
+    await p.evaluate(() => stream.close());
+    await rpc("complete", { id: first.selected, key: job.key, note: "OK" });
+    await p.waitForFunction(
+      (id) => tasks.find((t) => t.id === id)?.conflicts.length === 0,
+      second.selected,
+      { timeout: 7500 },
+    );
+    console.log(
+      "PASS cross-process SSE, complete MCP history, derived conflicts and polling recovery",
+    );
+  } finally {
+    worker.stdin.end();
+    await once(worker, "close");
+  }
   assert.deepEqual(errors, []);
   console.log(
     "PASS motion, card identity, editing, return recap, alerts, drag, undo, focus and reduced motion",
