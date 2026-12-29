@@ -1,10 +1,25 @@
-# Kanban GameDev · 0.8.0
+# Kanban GameDev · 0.9.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
 [**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Pomysły](#pomysły-i-burza-mózgów) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
+
+## Ruch kart i powrót do tablicy
+
+<details>
+<summary>Zobacz animację przepływu zadania (GIF, przykładowy agent)</summary>
+
+![Karta przechodzi z To Do do In Progress, pokazuje notatkę i trafia do Completed](docs/images/flow.gif)
+
+</details>
+
+W **Ustawieniach → Animacje** wybierz tryb dla projektu. Domyślny **Subtelny** pokazuje, dokąd trafiła karta. **Dynamiczny** dodaje sprężystość, **Minimalny** ogranicza przejścia do krótkiego przenikania, a **Wyłączony** usuwa ruch. Systemowe ograniczenie ruchu ma pierwszeństwo.
+
+- Po powrocie do otwartej tablicy z Godota kliknij **Po powrocie**, żeby zobaczyć zmienione zadania. Podsumowanie porównuje stan przed utratą aktywności i po odświeżeniu. W widoku osadzonym zależy od sygnału widoczności przekazywanego przez hosta. Zamknięcie lub przeładowanie strony usuwa punkt odniesienia.
+- Pulsująca kropka oznacza status **In Progress**. Informacje o pracy pochodzą z ostatniego odświeżenia. Podświetlenie kończy się przy błędzie pobierania danych. Kliknięcie alertu pokazuje szczegóły i wskazuje kartę, jeśli jest widoczna.
+- Po zapisaniu pomysł trafia do sekcji nad zadaniami. Gdy AI dobierze kategorię, karta zmienia grupę. Przeciągnięcie do **To Do** pokazuje miejsce wynikające z priorytetu. Możesz od razu wykonać kolejną czynność.
 
 ## Codzienna praca
 
