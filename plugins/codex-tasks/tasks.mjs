@@ -1,4 +1,4 @@
-import { questions } from "./checks.mjs";
+import { conflicts, questions } from "./checks.mjs";
 import { attach, revision } from "./media.mjs";
 import { directory } from "./project.mjs";
 import { reviewers, brief } from "./reviewers.mjs";
@@ -244,6 +244,14 @@ function run(a = {}) {
           thread,
           "Odczytaj CODEX_THREAD_ID w powłoce bieżącego wątku lub użyj ID rozmowy nadrzędnej",
         );
+        const overlap = conflicts(t, tasks);
+        check(
+          !overlap.length || a.isolated || a.override,
+          "Konflikt plików: " +
+            overlap.join(", ") +
+            ". Użyj worktree lub poczekaj.",
+        );
+        t.isolated = !!a.isolated;
         key = t.key = randomUUID();
         Object.assign(t, { agent, thread, status: names[1] });
       }
@@ -292,6 +300,11 @@ function run(a = {}) {
         );
         t.source = a.source;
       }
+      if (
+        ["suggest", "add", "edit"].includes(action) &&
+        typeof a.files === "string"
+      )
+        t.files = a.files;
       t.history.push({
         action,
         at: new Date().toISOString(),
@@ -320,7 +333,10 @@ function run(a = {}) {
       key,
       tasks: tasks
         .filter((x) => !action || x === t)
-        .map(({ key, ...rest }) => rest),
+        .map(({ key, ...rest }) => ({
+          ...rest,
+          conflicts: rest.status === "To Do" ? conflicts(rest, tasks) : [],
+        })),
     };
   } catch (e) {
     db.exec("ROLLBACK");
@@ -353,6 +369,7 @@ const tools = [
         id: int,
         title: str,
         area: str,
+        files: str,
         source: int,
         priority: int,
         risk: str,
@@ -403,6 +420,7 @@ const launcher = {
       previous: str,
       reviewer: str,
       extra: str,
+      override: { type: "boolean" },
       worktree: { type: "boolean" },
       persistent: { type: "boolean" },
     },

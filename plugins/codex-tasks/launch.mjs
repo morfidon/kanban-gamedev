@@ -183,6 +183,8 @@ export async function launch(a, run, open = connect) {
       )
     )
       throw Error("Zadanie czeka na zależności");
+    if (task.conflicts?.length && !a.worktree && !a.override)
+      throw Error("Konflikt plików: " + task.conflicts.join(", "));
     const persistent = a.persistent === true;
     workspace = a.worktree === true ? checkout(base, id) : { folder: base };
     const { folder, branch, head } = workspace;
@@ -204,6 +206,8 @@ export async function launch(a, run, open = connect) {
       project,
       id,
       version,
+      isolated: !!branch,
+      override: a.override === true,
       action: "claim",
       thread: thread.id,
       agent,

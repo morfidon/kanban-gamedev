@@ -36,3 +36,28 @@ export function questions(t) {
     .filter(([re]) => re.test(text))
     .map(([, area, title]) => ({ area, title }));
 }
+export function conflicts(task, tasks) {
+  const paths = (t) =>
+    new Set(
+      [
+        ...(t.files || "").split(/[,;\n]/),
+        ...((t.details + " " + t.title).match(
+          /[\w.\-/\\]+\.(?:gdshader|gd|tscn|tres|cs|cpp|h|js|ts|rs)\b/gi,
+        ) || []),
+      ]
+        .map((p) =>
+          p.trim().replaceAll("\\", "/").split("/").pop().toLowerCase(),
+        )
+        .filter(Boolean),
+    );
+  const files = paths(task);
+  return tasks
+    .filter(
+      (x) => x.id !== task.id && x.status === "In Progress" && !x.isolated,
+    )
+    .flatMap((x) =>
+      [...paths(x)]
+        .filter((f) => files.has(f))
+        .map((f) => "#" + x.id + " · " + f),
+    );
+}

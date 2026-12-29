@@ -122,3 +122,7 @@ Po Review lub Completed otwórz kartę. Pytania wynikają z tematu, np. przy poc
 ### 6. Quick Wins
 
 Zobacz zaakceptowane propozycje bez blokujących zależności. Filtr wymaga niskiego ryzyka, wpływu medium lub high, trudności do 3/10 i pewności od 85%. Najpierw zobaczysz zadania o najwyższym priorytecie.
+
+### 7. Konflikty
+
+Wpisz pliki przy edycji karty. Tablica porównuje nazwy z polem Pliki, tytułem i opisem aktywnych zadań. Przy kolizji poczekaj, wybierz worktree albo świadomie uruchom mimo konfliktu. To ostrzeżenie o możliwym nakładaniu zmian. Nie monitoruje edytora ani niezapowiedzianych zmian.
