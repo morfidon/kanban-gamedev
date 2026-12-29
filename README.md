@@ -106,3 +106,7 @@ Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev) obok te
 ### 2. Inbox
 
 „Sprawdź przekazywanie rudy z pociągu do huty. Dodaj do Inbox tylko problemy z dowodami”. Przeczytaj ocenę agenta i dodaj uwagę przez **Omów**, zaakceptuj do kolejki lub odrzuć. Pewność to szacunek agenta. Powtarzające się tytuły są odrzucane po normalizacji. Raport z przycisku Start importuje do 20 poprawnych wierszy INBOX.
+
+### 3. Decyzje
+
+Zapisz np. „W solo da się ukończyć budowę statku bez pomocy drugiego gracza”. Każdy nowy wątek z tablicy otrzyma decyzje swojej gry. Są też dostępne przez MCP.

@@ -68,3 +68,26 @@ function inbox() {
     };
 }
 addPanel("Inbox", inbox);
+addPanel("Decyzje", () => {
+  panel(
+    "Decyzje projektu",
+    '<form><label>Jedna decyzja na wiersz<textarea rows="10" required>' +
+      esc(snapshot.decisions || "") +
+      '</textarea></label><footer><button class="primary">Zapisz</button></footer></form>',
+  );
+  $("textarea").required = false;
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api({
+        op: "decisions",
+        text: $("textarea").value.trim(),
+        previous: snapshot.decisions,
+      });
+      modal.close();
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  };
+});

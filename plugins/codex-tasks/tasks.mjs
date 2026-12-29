@@ -32,7 +32,37 @@ function folderFor(project) {
     ""
   );
 }
+db.exec(
+  "CREATE TABLE IF NOT EXISTS decisions(project TEXT PRIMARY KEY, text TEXT NOT NULL)",
+);
+function decisions(project) {
+  return (
+    db.prepare("SELECT text FROM decisions WHERE project=?").get(project)
+      ?.text || ""
+  );
+}
 async function start(a) {
+  if (a.op === "decisions") {
+    check(
+      typeof a.text === "string" && a.text.length <= 10000,
+      "Maksymalnie 10000 znaków",
+    );
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      check(decisions(a.project) === a.previous, "Zmieniono decyzje. Odśwież.");
+      db.prepare("INSERT OR REPLACE INTO decisions VALUES (?,?)").run(
+        a.project,
+        a.text,
+      );
+      db.exec("COMMIT");
+      return { saved: true };
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  a.decisions = decisions(a.project);
+
   const result = await launch({ ...a, review: brief(a.reviewer) }, run);
   if (a.op === "models") result.reviewers = [...reviewers().keys()].sort();
   if (a.op === "start") remember(a.project, a.cwd, true);
@@ -243,6 +273,7 @@ function run(a = {}) {
     return {
       project,
       projects,
+      decisions: decisions(project),
       cwd: folderFor(project),
       selected: t?.id,
       key,
@@ -312,13 +343,15 @@ const launcher = {
   inputSchema: {
     type: "object",
     properties: {
-      op: { type: "string", enum: ["models", "start"] },
+      op: { type: "string", enum: ["models", "decisions", "start"] },
       project: str,
       id: int,
       version: int,
       cwd: str,
       model: str,
       effort: str,
+      text: str,
+      previous: str,
       reviewer: str,
       extra: str,
       worktree: { type: "boolean" },

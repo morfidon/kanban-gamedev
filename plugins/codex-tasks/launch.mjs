@@ -260,6 +260,10 @@ export async function launch(a, run, open = connect) {
       }
     });
     const text = [
+      a.decisions
+        ? "Decyzje projektowe. Uwzględnij przy ocenie, zgłoś sprzeczności:\n" +
+          a.decisions
+        : "",
       a.review,
       'W raporcie po statusie dodaj tylko potwierdzone propozycje spoza zakresu, każdą jako pojedynczą linię INBOX {"title":"problem","area":"UI","details":"dowód, plik, kroki naprawy i test","confidence":90,"impact":"high","risk":"low","difficulty":2}. Skala low/medium/high, pewność 0–100, trudność 1–10. Nie wymyślaj wyników.',
       (a.review ? "Przeprowadź audyt dla zadania #" : "Zrealizuj zadanie #") +

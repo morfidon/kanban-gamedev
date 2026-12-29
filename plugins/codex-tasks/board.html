@@ -387,7 +387,7 @@
     let previous = "";
     function draw(r) {
       $("#error").textContent = "";
-      const state = JSON.stringify([project, r.tasks, r.projects]);
+      const state = JSON.stringify([project, r.decisions, r.tasks, r.projects]);
       if (previous === state) return;
       previous = state;
       $("#error").textContent = "";

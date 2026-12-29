@@ -11,3 +11,4 @@ When opening a board or adding the first task from a game repository, first call
 - Only on explicit user request approve a review or reopen. Check history first. Reopening cancels the old claim. If interrupted and key lost, ask to reopen before restarting. Don't treat closing a chat as task completion.
 
 Send evidence-backed findings outside the requested work through task(action=suggest). Supply a concrete title, area, details with file, evidence, steps and verification, impact and risk low/medium/high, integer confidence 0–100 and difficulty 1–10. Check existing cards and comments first. Do not execute Inbox items until accepted.
+Read board.decisions before starting. Honor relevant game decisions. Flag conflicts for the user.
