@@ -1,4 +1,4 @@
-// Optional browser smoke test. Run with Playwright and its Chromium installed.
+// Compare full reads and batches of concurrent local HTTP writes.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
@@ -44,7 +44,7 @@ const server = spawn(
     stdio: ["ignore", "pipe", "inherit"],
   },
 );
-let browser;
+
 try {
   const url = await Promise.race([
     once(server.stdout, "data").then(([chunk]) => String(chunk).trim()),
@@ -122,7 +122,6 @@ try {
     }
   }
 } finally {
-  await browser?.close();
   if (server.exitCode === null) {
     const exited = once(server, "exit");
     server.kill();

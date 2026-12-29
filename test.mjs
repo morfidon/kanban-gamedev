@@ -103,6 +103,10 @@ try {
     (await b({ project: "Ideas", action: "claim", thread })).isError,
     true,
   );
+  assert.equal(
+    (await a({ ...thought, action: "expandIdea", source: 1 })).isError,
+    true,
+  );
   await b({ ...thought, action: "categorize", area: "Eksploracja" });
   assert.equal(
     (await a({ ...thought, action: "promote", version: 1 })).isError,

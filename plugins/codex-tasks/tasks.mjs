@@ -429,7 +429,10 @@ function run(a = {}, webSince = null) {
       : store.list(project, delta ? webSince : -1);
     if (a.cwd && !action) remember(project, a.cwd);
     const indexed = new Map(action ? tasks.map((t) => [t.id, t]) : []);
-    const find = (i) => indexed.get(i) || store.card(project, i);
+    const find = (i) => {
+      if (!indexed.has(i)) indexed.set(i, store.card(project, i));
+      return indexed.get(i);
+    };
     let t = id != null ? store.card(project, id) : undefined,
       key;
     let previousLength = t?.history.length ?? 0,
@@ -656,7 +659,7 @@ function run(a = {}, webSince = null) {
           if (a.source) {
             const other = find(a.source);
             check(
-              other?.status === "Idea" && other !== t,
+              other?.status === "Idea" && other.id !== t.id,
               "Wybierz aktywny pomysł",
             );
             t.companion = other.title;
