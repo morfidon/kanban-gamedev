@@ -642,6 +642,16 @@
     article input {
       width: 100%;
     }
+    #results {
+      display: grid;
+      gap: 6px;
+      margin-top: 12px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #results button {
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -655,6 +665,7 @@
     ><button id="newProject">+ Projekt</button><small id="stats"></small>
   </header>
   <nav>
+    <button id="commands" title="Polecenia i projekty (Ctrl + K)">⌘ K</button>
     <input
       id="query"
       aria-label="Szukaj"
@@ -1352,6 +1363,7 @@
       }
       if (e.key.toLowerCase() === "f") $("#focusMode").click();
       if (e.key === "/") {
+        if (pref("focus") === "1") $("#focusMode").click();
         e.preventDefault();
         $("#query").focus();
       }
@@ -1427,6 +1439,7 @@
           "✧",
           "Pomysły",
           () => {
+            if (pref("focus") === "1") $("#focusMode").click();
             fullView(true);
             ideaInput.focus();
           },
@@ -1735,6 +1748,76 @@
         e.preventDefault();
         undoChange();
       }
+    });
+
+    function shortcuts() {
+      panel(
+        "Skróty",
+        "<p>Ctrl / ⌘ K · Polecenia i projekty</p><p>I · Pomysł<br>N · Zadanie<br>/ · Szukaj<br>F · Skupienie<br>Esc · Zamknij panel lub opuść skupienie<br>Ctrl / ⌘ Z · Cofnij ostatnią edycję karty lub przeniesienie pomysłu<br>Ctrl / ⌘ Enter · Uruchom wątek<br>? · Skróty</p>",
+      );
+    }
+    function commands() {
+      const entries = [
+        ...document.querySelectorAll(
+          "#panels button,#newProject,#add,#focusMode,#refresh",
+        ),
+      ].map((el) => [el.title || el.textContent, () => el.click()]);
+      entries.push(
+        ["Skróty", shortcuts],
+        ["Cofnij", undoChange],
+        ...[...$("#projects").options].map((x) => [
+          "Projekt · " + x.value,
+          () => {
+            $("#projects").value = x.value;
+            $("#projects").dispatchEvent(new Event("change"));
+          },
+        ]),
+        ...tasks
+          .filter((t) => !["Inbox", "Rejected"].includes(t.status))
+          .map((t) => ["#" + t.id + " " + t.title, () => show(t)]),
+        ...ideaList().map((t) => ["Pomysł · " + t.title, () => ideaDetail(t)]),
+      );
+      panel(
+        "Polecenia",
+        '<input id="commandQuery" autofocus placeholder="Funkcja, projekt lub karta…" style="width:100%"><div id="results"></div>',
+      );
+      const input = $("#commandQuery"),
+        box = $("#results");
+      function list() {
+        box.replaceChildren();
+        for (const [text, fn] of entries
+          .filter(([s]) => s.toLowerCase().includes(input.value.toLowerCase()))
+          .slice(0, 60)) {
+          const el = document.createElement("button");
+          el.textContent = text;
+          el.onclick = () => {
+            modal.close();
+            fn();
+          };
+          box.append(el);
+        }
+        if (!box.children.length) box.textContent = "Brak wyników";
+      }
+      input.oninput = list;
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") box.firstElementChild?.click();
+        if (e.key === "ArrowDown") box.firstElementChild?.focus();
+      };
+      list();
+      input.focus();
+    }
+    $("#commands").onclick = commands;
+    document.addEventListener("keydown", (e) => {
+      if (modal.open) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        return commands();
+      }
+      if (e.key === "Escape" && e.target.matches("input,textarea,select"))
+        return e.target.blur();
+      if (e.target.matches("input,textarea,select")) return;
+      if (e.key === "?") shortcuts();
+      if (e.key === "Escape" && pref("focus") === "1") $("#focusMode").click();
     });
 
     start().catch(fail);
