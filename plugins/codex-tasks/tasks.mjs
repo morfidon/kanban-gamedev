@@ -360,7 +360,7 @@ const names = ["To Do", "In Progress", "Blocked", "Review", "Completed"];
 function check(ok, msg) {
   if (!ok) throw Error(msg);
 }
-function run(a = {}, webSince = null) {
+function run(a = {}, webSince = null, lazyArchive = false) {
   const {
     action,
     project = "Game",
@@ -426,7 +426,7 @@ function run(a = {}, webSince = null) {
       webSince <= cursor.rev;
     const tasks = action
       ? store.candidates(project, action, id, a.source)
-      : store.list(project, delta ? webSince : -1);
+      : store.list(project, delta ? webSince : -1, lazyArchive);
     if (a.cwd && !action) remember(project, a.cwd);
     const indexed = new Map(action ? tasks.map((t) => [t.id, t]) : []);
     const find = (i) => {
@@ -1191,18 +1191,11 @@ if (process.argv.includes("--web")) {
             client?.startsWith(instance + ".") &&
             client.split(".").slice(4).join(".") ===
               encodeURIComponent(a.project);
-          const board = run(a, valid ? Number(req.headers["x-revision"]) : -1);
-          if (!board.delta && req.headers["x-archive"] === "lazy") {
-            for (const t of board.tasks)
-              if (t.status === "Completed" && t.history.length > 1) {
-                t.eventCount = t.history.length;
-                t.history = [
-                  t.history.findLast(
-                    (h) => h.action === "approve" || h.action === "complete",
-                  ) ?? t.history.at(-1),
-                ];
-              }
-          }
+          const board = run(
+            a,
+            valid ? Number(req.headers["x-revision"]) : -1,
+            req.headers["x-archive"] === "lazy",
+          );
           return res.end(JSON.stringify(board));
         }
       }
