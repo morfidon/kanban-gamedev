@@ -246,7 +246,8 @@ export async function launch(a, run, open = connect, onEnd = () => {}) {
         status?.[2].trim() || last.trim() || "Sprawdź wynik w wątku.",
       );
     }
-    c.listen(({ method, params: r }) => {
+    const changed=new Set()
+ c.listen(({ method, params: r }) => {
       if (method === "disconnect") return end("block", r.message);
       if (r.threadId && r.threadId !== thread.id) return;
       if (method === "turn/started") {
@@ -268,8 +269,17 @@ export async function launch(a, run, open = connect, onEnd = () => {}) {
         finish();
       }
       if (method === "approval") issue = r.message;
-      if (method === "item/completed" && r.item.type === "agentMessage")
-        last = r.item.text;
+      if(method==="item/completed"&&!ended){
+ const item=r.item
+ if(item.type==="agentMessage")last=item.text
+ let note=""
+ if(item.type==="agentMessage"&&item.phase==="commentary")note=item.text.trim().slice(0,500)
+ if(item.type==="fileChange"&&item.status==="completed"){
+ for(const change of item.changes||[])if(change.path)changed.add(change.path)
+ if(changed.size)note="Zapisano zmiany w plikach."
+ }
+ if(note)try{run({...claim,action:"note",note,changed:changed.size})}catch{/* reservation already released */}
+ }
       if (method === "turn/completed") {
         if (issue || r.turn.status !== "completed")
           return end("block", issue || r.turn.error?.message || r.turn.status);

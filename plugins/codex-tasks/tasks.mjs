@@ -575,6 +575,7 @@ function run(a = {}) {
             overlap.join(", ") +
             ". Użyj worktree lub poczekaj.",
         );
+        delete t.changed;
         t.isolated = !!a.isolated;
         key = t.key = randomUUID();
         Object.assign(t, { agent, thread, status: names[1] });
@@ -585,6 +586,8 @@ function run(a = {}) {
           "Brak aktywnej rezerwacji",
         );
         check(note.trim(), "Dodaj opis wyniku lub przeszkody");
+        if (Number.isSafeInteger(a.changed) && a.changed > 0)
+          t.changed = a.changed;
         if (a[internal] && a.cloudId) t.cloudId = a.cloudId;
         t.status = names[{ note: 1, block: 2, review: 3, complete: 4 }[action]];
         if (action !== "note") delete t.key;

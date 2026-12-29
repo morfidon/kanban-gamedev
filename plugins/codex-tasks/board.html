@@ -578,6 +578,11 @@
         flex-basis: 100%;
       }
     }
+    .activity {
+      color: #c3d2e3;
+      font-size: 13px;
+      margin: 6px 0;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -722,7 +727,10 @@
         r.tasks,
         r.projects,
       ]);
-      if (previous === state) return;
+      if (previous === state) {
+        updateClocks();
+        return;
+      }
       previous = state;
       $("#error").textContent = "";
       tasks = r.tasks.filter(
@@ -835,6 +843,7 @@
                   ) +
                   (wait.length ? " Czeka na #" + wait.join(", #") : "") +
                   "</aside>" +
+                  progressCard(t) +
                   (cloudLink(t.cloudId) || link(t.thread)) +
                   "</article>"
                 );
@@ -1420,6 +1429,37 @@
       }
     }
     document.addEventListener("pointerdown", enableAudio);
+
+    function elapsed(at) {
+      return (
+        Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60000)) + " min"
+      );
+    }
+    function updateClocks() {
+      for (const el of document.querySelectorAll("[data-since]"))
+        el.textContent = elapsed(el.dataset.since);
+    }
+    function progressCard(t) {
+      if (t.status !== "In Progress") return "";
+      const at = t.history.findLast((h) => h.action === "claim")?.at;
+      const note = t.history
+        .slice(t.history.findLastIndex((h) => h.action === "claim") + 1)
+        .findLast((h) => h.action === "note" && !h.cloudId)?.note;
+      return (
+        "<small>" +
+        [
+          at
+            ? '<span data-since="' + esc(at) + '">' + elapsed(at) + "</span>"
+            : "",
+          t.cloudId ? "Cloud" : t.isolated ? "Worktree" : "",
+          t.changed ? "Edytowane pliki · " + t.changed : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") +
+        "</small>" +
+        (note ? '<p class="activity">' + esc(note.slice(0, 240)) + "</p>" : "")
+      );
+    }
 
     start().catch(fail);
   </script>
