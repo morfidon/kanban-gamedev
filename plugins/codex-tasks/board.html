@@ -888,7 +888,7 @@
   </div>
   <div id="attention"></div>
   <main></main>
-  <dialog></dialog>
+  <dialog closedby="any" aria-label="Szczegóły"></dialog>
   <div id="notice" role="status"></div>
   <script>
     const $ = (s) => document.querySelector(s),
@@ -977,8 +977,9 @@
       return r.json();
     }
     function fail(e) {
-      $("#error").textContent = e.message;
-      if (modal.open && $("#warning")) $("#warning").textContent = e.message;
+      const target = (modal.open && $("#warning")) || $("#error");
+      target.textContent = e.message;
+      if (modal.open) target.scrollIntoView({ block: "nearest" });
     }
     let cachedTag;
     async function readBoard() {
@@ -1211,11 +1212,13 @@
             <label>Dodatkowy prompt<textarea autofocus id="extra" rows="3"></textarea></label>
             <footer><button type="button" id="cancel">Anuluj</button><button id="go" class="primary" title="Ctrl + Enter" disabled>Uruchom</button></footer>
             <p id="warning" role="alert"></p></form>`;
+      modal.setAttribute("aria-label", "Uruchom zadanie " + t.title);
       modal.showModal();
       const go = $("#go"),
         model = $("#model"),
         effort = $("#effort"),
         form = modal.querySelector("form");
+      const clearExtra = trackDraft(form, "prompt-" + t.id, "#extra");
       $("#cancel").onclick = () => modal.close();
       form.onsubmit = (e) => e.preventDefault();
       form.onkeydown = (e) => {
@@ -1350,6 +1353,7 @@
                 JSON.stringify({ model: opts.model, effort: opts.effort }),
               );
             } catch {}
+            clearExtra();
             modal.close();
             const notice = $("#notice");
             notice.innerHTML =
@@ -1380,6 +1384,43 @@
         }
       }
     }
+    // Unsaved text stays in this tab, scoped to the project and source revision.
+    const drafts = new Map();
+    function trackDraft(form, kind, selector, revision = "") {
+      const key = JSON.stringify([project, kind]);
+      const fields = [...form.querySelectorAll(selector)];
+      const saved = drafts.get(key);
+      if (saved && saved.revision === revision) {
+        fields.forEach((field, i) => {
+          if (saved.values[i] != null) field.value = saved.values[i];
+        });
+      }
+      const update = () => {
+        drafts.set(key, { revision, values: fields.map((el) => el.value) });
+      };
+      form.addEventListener("input", update);
+      return () => drafts.delete(key);
+    }
+    function busy(form, on) {
+      form.setAttribute("aria-busy", String(on));
+      for (const el of form.elements)
+        if (!on ? el.dataset.locked : !el.disabled) {
+          el.disabled = on;
+          if (on) el.dataset.locked = "true";
+          else delete el.dataset.locked;
+        }
+    }
+    modal.addEventListener("cancel", (e) => {
+      if (modal.querySelector("[aria-busy=true]")) e.preventDefault();
+    });
+    modal.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("#ideaEdit")) {
+        e.preventDefault();
+        const t = ideaList().find((t) => t.id === openIdeaId);
+        if (t) ideaDetail(t);
+      }
+    });
+
     function show(t) {
       const edit = !t || t.status === "To Do";
       const seen = new Set();
@@ -1391,11 +1432,13 @@
           ? '<label>Tytuł<input autofocus required name="title" value="' +
             esc(t?.title) +
             '"></label><div class="pair"><label>Obszar<input required name="area" value="' +
-            esc(t?.area || "Gameplay") +
+            esc(
+              t?.area || $("#areas").value || pref("defaultArea", "Gameplay"),
+            ) +
             '"></label><label>Priorytet (0–4)<input type="number" name="priority" min="0" max="4" required value="' +
             (t?.priority ?? 2) +
             '"></label></div><label>Funkcja<input name="feature" list="features" placeholder="np. Transport" value="' +
-            esc(t?.feature) +
+            esc(t?.feature ?? feature) +
             '"></label><datalist id="features">' +
             [...new Set(tasks.map((x) => x.feature).filter(Boolean))]
               .map((x) => "<option>" + esc(x) + "</option>")
@@ -1443,7 +1486,9 @@
               )
               .join("")
           : "");
+      modal.setAttribute("aria-label", t?.title || "Nowe zadanie");
       modal.showModal();
+      if (edit) modal.querySelector("[name=title]").focus();
       if (t?.status === "Completed") {
         const box = document.createElement("div");
         box.innerHTML =
@@ -1457,7 +1502,18 @@
       if (t && ["Completed", "Review"].includes(t.status)) followup(t);
       if (t && ["Review", "Completed"].includes(t.status)) comparison(t);
       if (t?.photo) displayPhoto(t.photo, modal.querySelector("h2"));
+      const form = modal.querySelector("form");
+      const clearDraft = edit
+        ? trackDraft(
+            form,
+            "task-" + (t?.id ?? "new"),
+            "[name]",
+            t?.history.length,
+          )
+        : () => {};
       async function save(action, fields = {}) {
+        if (form.getAttribute("aria-busy") === "true") return;
+        busy(form, true);
         try {
           await api({
             action,
@@ -1466,10 +1522,14 @@
             agent: "Ty",
             ...fields,
           });
-          modal.close();
+          clearDraft();
+          if (action === "add") remember("defaultArea", fields.area);
+          if (form.isConnected) modal.close();
           await load();
         } catch (e) {
           fail(e);
+        } finally {
+          busy(form, false);
         }
       }
       $("#close").onclick = () => modal.close();
@@ -1999,7 +2059,11 @@
       };
       input.onkeydown = async (e) => {
         e.stopPropagation();
-        if (e.key === "Escape") return input.blur();
+        if (e.key === "Escape") {
+          input.blur();
+          el.focus({ preventScroll: true });
+          return;
+        }
         if (e.key === "Enter" && input.value.trim()) {
           input.readOnly = true;
           try {
@@ -2087,7 +2151,7 @@
       );
       panel(
         "Polecenia",
-        '<input id="commandQuery" autofocus placeholder="Funkcja, projekt lub karta…" style="width:100%"><div id="results"></div>',
+        '<input id="commandQuery" aria-label="Szukaj poleceń" autofocus placeholder="Funkcja, projekt lub karta…" style="width:100%"><div id="results"></div>',
       );
       const input = $("#commandQuery"),
         box = $("#results");

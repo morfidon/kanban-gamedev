@@ -13,6 +13,7 @@ function addPanel(name, open) {
   $("#panels").append(button);
 }
 function panel(name, body) {
+  modal.setAttribute("aria-label", name);
   modal.innerHTML =
     "<header><b>" +
     esc(name) +
@@ -22,6 +23,9 @@ function panel(name, body) {
   $("#dismiss").onclick = () => modal.close();
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
+  (modal.querySelector("[autofocus]") || $("#dismiss")).focus({
+    preventScroll: true,
+  });
 }
 async function change(action, t, data = {}) {
   const r = await api({
@@ -64,8 +68,14 @@ function inbox() {
         if (!note) return;
       }
       try {
+        const top = modal.scrollTop;
         await change(el.dataset.act, t, { note });
+        if (!modal.open || !el.isConnected) return;
         inbox();
+        modal.scrollTop = top;
+        modal
+          .querySelector('[data-card="' + t.id + '"] [data-act="comment"]')
+          ?.focus({ preventScroll: true });
       } catch (e) {
         fail(e);
       }
@@ -80,14 +90,23 @@ addPanel("Decyzje", () => {
       '</textarea></label><footer><button class="primary">Zapisz</button></footer></form>',
   );
   $("textarea").required = false;
+  const base = snapshot.decisions;
+  const clearDraft = trackDraft(
+    modal.querySelector("form"),
+    "decisions",
+    "textarea",
+    base,
+  );
+  $("textarea").focus();
   modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
       await api({
         op: "decisions",
         text: $("textarea").value.trim(),
-        previous: snapshot.decisions,
+        previous: base,
       });
+      clearDraft();
       modal.close();
       await load();
     } catch (e) {
@@ -122,10 +141,14 @@ function fileData(file) {
 function playtest() {
   panel(
     "Playtest",
-    '<form><input id="observation" autofocus required placeholder="Co się stało?" style="width:100%"><p><input id="screen" type="file" accept="image/png,image/jpeg"></p><footer><button class="primary">Zapisz</button></footer></form>',
+    '<form><input id="observation" aria-label="Obserwacja z gry" autofocus required placeholder="Co się stało?" style="width:100%"><p><input id="screen" aria-label="Zrzut ekranu" type="file" accept="image/png,image/jpeg"></p><footer><button class="primary">Zapisz</button></footer></form>',
   );
-  modal.querySelector("form").onsubmit = async (e) => {
+  const form = modal.querySelector("form"),
+    clearDraft = trackDraft(form, "playtest", "#observation");
+  form.onsubmit = async (e) => {
     e.preventDefault();
+    if (form.getAttribute("aria-busy") === "true") return;
+    busy(form, true);
     try {
       const file = $("#screen").files[0];
       await api({
@@ -133,10 +156,13 @@ function playtest() {
         title: $("#observation").value,
         image: file ? await fileData(file) : undefined,
       });
+      clearDraft();
       modal.close();
       await load();
     } catch (e) {
       fail(e);
+    } finally {
+      busy(form, false);
     }
   };
 }
@@ -250,7 +276,7 @@ async function batch(wins) {
   const target = $("#jobs");
   async function status() {
     const { queue: q } = await api({ op: "queueStatus" });
-    if (!target.isConnected) return;
+    if (!target.isConnected || !modal.open) return;
     if (q && (q.active || !wins)) {
       target.innerHTML =
         q.jobs
@@ -262,14 +288,14 @@ async function batch(wins) {
       if (q.active) {
         $("#stopQueue").onclick = () => api({ op: "queueStop" }).catch(fail);
         setTimeout(() => {
-          if (target.isConnected) status().catch(fail);
+          if (modal.open && target.isConnected) status().catch(fail);
         }, 2500);
       } else $("#resetQueue").onclick = () => batch([]).catch(fail);
       return;
     }
     const { models, cwd, valid } = await api({ op: "models" });
     if (!valid && target.isConnected) return settings(false, () => batch(wins));
-    if (!target.isConnected) return;
+    if (!target.isConnected || !modal.open) return;
     const list = wins?.length ? wins : tasks.filter(ready);
     target.innerHTML = `<form>
  <label>Model<select name="model">${models.map((m) => '<option value="' + esc(m.id) + '" ' + (m.default ? "selected" : "") + ">" + esc(m.label) + "</option>").join("")}</select></label>

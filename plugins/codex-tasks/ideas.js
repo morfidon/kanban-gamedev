@@ -129,7 +129,7 @@ function paintIdeas() {
   $("#ideaFilter").hidden = categories.length < 2 && !ideaFilter;
   ideaState();
 }
-async function ideaAct(t, action, data = {}, detail = false) {
+async function ideaAct(t, action, data = {}, detail = false, onSaved) {
   try {
     const name = project;
     const originPanel = $("#ideaDetail");
@@ -141,6 +141,7 @@ async function ideaAct(t, action, data = {}, detail = false) {
       agent: "Ty",
       ...data,
     });
+    onSaved?.();
     if (name !== project) return;
     if (modal.open && $("#ideaDetail") && !detail) modal.close();
     if (action === "promote") {
@@ -283,7 +284,7 @@ function ideaDetail(t) {
    t.status === "ArchivedIdea"
      ? '<button data-choice="restoreIdea">Przywróć</button>'
      : `
- <footer><button title="Ulubione" data-choice="starIdea" ${disabled}>${t.star ? "★" : "☆"}</button><button data-choice="edit">Edytuj</button><button data-choice="archiveIdea">Archiwizuj</button><button class="primary" data-choice="promote">→ To Do</button></footer>
+ <footer><button aria-label="Ulubione" aria-pressed="${!!t.star}" title="Ulubione" data-choice="starIdea" ${disabled}>${t.star ? "★" : "☆"}</button><button data-choice="edit">Edytuj</button><button data-choice="archiveIdea">Archiwizuj</button><button class="primary" data-choice="promote">→ To Do</button></footer>
  <hr>${match}<small>${esc(t.area)}</small> <button data-choice="sortIdea" ${disabled}>Dobierz kategorię</button>
  <button data-choice="expandIdea" ${disabled}>${t.variants ? "Inne warianty" : "Rozwiń z AI"}</button>
  ${t.companion ? "<p>Drugi pomysł · " + esc(t.companion) + "</p>" : ""}${busy ? "<p>Codex pracuje…</p>" : t.aiError || t.pendingAI ? "<p>Nie udało się uzyskać odpowiedzi. Sprawdź logowanie do Codexa i ponów.</p>" : ""}
@@ -314,6 +315,13 @@ function ideaDetail(t) {
           '"></label><datalist id="ideaAreas">' +
           areas.map((x) => "<option>" + esc(x) + "</option>").join("") +
           '</datalist><button class="primary">Zapisz</button></form>';
+        const clear = trackDraft(
+          $("#ideaEdit"),
+          "idea-" + t.id,
+          "textarea,input",
+          t.history.length,
+        );
+        $("#ideaEdit textarea").focus();
         $("#ideaEdit").onsubmit = (e) => {
           e.preventDefault();
           ideaAct(
@@ -324,6 +332,7 @@ function ideaDetail(t) {
               area: $("#ideaEdit input").value,
             },
             true,
+            clear,
           );
         };
         return;
