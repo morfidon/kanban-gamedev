@@ -1086,7 +1086,17 @@
     function render() {
       repaint(paintBoard);
     }
+    const searchIndex = new WeakMap(),
+      completionDates = new WeakMap();
+    function searchable(t) {
+      if (!searchIndex.has(t))
+        searchIndex.set(t, JSON.stringify(t).toLowerCase());
+      return searchIndex.get(t);
+    }
     function paintBoard() {
+      const query = $("#query").value.toLowerCase(),
+        area = $("#areas").value;
+
       renderIdeas();
       attention();
       const focus = pref("focus") === "1";
@@ -1094,10 +1104,8 @@
       let list = tasks.filter(
         (t) =>
           (!feature || feature === t.feature) &&
-          (!$("#areas").value || t.area === $("#areas").value) &&
-          JSON.stringify(t)
-            .toLowerCase()
-            .includes($("#query").value.toLowerCase()),
+          (!area || t.area === area) &&
+          (!query || searchable(t).includes(query)),
       );
       if (focus)
         list = [
@@ -1193,16 +1201,16 @@
             "</p></details>"
           : "") +
         `<form>
- <div id="localOptions"><div class="pair"><label>Model<select id="model"><option>Łączenie…</option></select></label><label>Thinking<select id="effort"></select></label></div></div>
- <div class="pair"><label>Środowisko<select id="mode"><option>Local</option><option>Worktree</option>${t.audit ? "" : "<option>Cloud</option>"}</select></label>
- <label id="persistLabel" class="flag"><input type="checkbox" id="persistent">Persistent mode</label></div>
- <div id="cloudInfo" hidden></div>
- <div id="localReview"><button type="button" id="addReviewer" hidden>+ Agent</button>
- <label id="reviewLabel" hidden>Agent<select id="reviewer"><option value="">Automatyczny</option></select></label></div>
- <div id="conflicts">${t.conflicts?.length ? '<p style="color:#ffcb87">Konflikt · ' + esc(t.conflicts.join(", ")) + '</p><label class="flag"><input type="checkbox" id="override">Uruchom mimo konfliktu</label>' : ""}</div>
-        <label>Dodatkowy prompt<textarea autofocus id="extra" rows="3"></textarea></label>
-        <footer><button type="button" id="cancel">Anuluj</button><button id="go" class="primary" title="Ctrl + Enter" disabled>Uruchom</button></footer>
-        <p id="warning" role="alert"></p></form>`;
+     <div id="localOptions"><div class="pair"><label>Model<select id="model"><option>Łączenie…</option></select></label><label>Thinking<select id="effort"></select></label></div></div>
+     <div class="pair"><label>Środowisko<select id="mode"><option>Local</option><option>Worktree</option>${t.audit ? "" : "<option>Cloud</option>"}</select></label>
+     <label id="persistLabel" class="flag"><input type="checkbox" id="persistent">Persistent mode</label></div>
+     <div id="cloudInfo" hidden></div>
+     <div id="localReview"><button type="button" id="addReviewer" hidden>+ Agent</button>
+     <label id="reviewLabel" hidden>Agent<select id="reviewer"><option value="">Automatyczny</option></select></label></div>
+     <div id="conflicts">${t.conflicts?.length ? '<p style="color:#ffcb87">Konflikt · ' + esc(t.conflicts.join(", ")) + '</p><label class="flag"><input type="checkbox" id="override">Uruchom mimo konfliktu</label>' : ""}</div>
+            <label>Dodatkowy prompt<textarea autofocus id="extra" rows="3"></textarea></label>
+            <footer><button type="button" id="cancel">Anuluj</button><button id="go" class="primary" title="Ctrl + Enter" disabled>Uruchom</button></footer>
+            <p id="warning" role="alert"></p></form>`;
       modal.showModal();
       const go = $("#go"),
         model = $("#model"),
@@ -1893,7 +1901,9 @@
         groups = new Map();
       const today = new Date().toLocaleDateString("pl");
       for (const t of items) {
-        const date = new Date(doneAt(t)).toLocaleDateString("pl");
+        if (!version && !completionDates.has(t))
+          completionDates.set(t, new Date(doneAt(t)).toLocaleDateString("pl"));
+        const date = completionDates.get(t);
         const name = version
           ? t.release || "Bez wersji"
           : date === today
@@ -1902,12 +1912,7 @@
         if (!groups.has(name)) groups.set(name, []);
         groups.get(name).push(t);
       }
-      const expanded = new Map(
-        [...document.querySelectorAll("main details")].map((x) => [
-          x.dataset.group,
-          x.open,
-        ]),
-      );
+      const expanded = expandedGroups;
       return (
         '<button id="groupBy">' +
         (version ? "Grupuj według daty" : "Grupuj według wersji") +
@@ -1915,21 +1920,23 @@
         [...groups]
           .map(([name, rows], n) => {
             const key = JSON.stringify([project, version, name]);
+            const open =
+              expanded.get(key) ?? (version ? n === 0 : name === "Dzisiaj");
+            const visible = open || !!$("#query").value;
             return (
               '<details data-group="' +
               esc(key) +
               '" ' +
-              ((expanded.get(key) ??
-                (version ? n === 0 : name === "Dzisiaj")) ||
-              $("#query").value
-                ? "open"
-                : "") +
+              (visible ? "open" : "") +
               "><summary>" +
               esc(name) +
               " · " +
               rows.length +
-              "</summary><button data-log>Lista zmian</button>" +
-              rows.map(card).join("") +
+              "</summary>" +
+              (visible
+                ? "<button data-log>Lista zmian</button>" +
+                  rows.map(card).join("")
+                : "") +
               "</details>"
             );
           })
@@ -1937,6 +1944,22 @@
       );
     }
 
+    const expandedGroups = new Map();
+    $("main").addEventListener(
+      "toggle",
+      (e) => {
+        const group = e.target;
+        if (!group.matches("details[data-group]") || !group.isConnected) return;
+        if (!$("#query").value)
+          expandedGroups.set(group.dataset.group, group.open);
+        if (
+          group.open !== !!group.querySelector("[data-log]") &&
+          !$("#query").value
+        )
+          render();
+      },
+      true,
+    );
     function areaBadge(area) {
       const hue = [...String(area)].reduce(
         (h, c) => (h * 31 + c.codePointAt(0)) % 360,
