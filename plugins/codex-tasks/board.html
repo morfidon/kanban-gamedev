@@ -593,6 +593,49 @@
       cursor: pointer;
       overflow-wrap: anywhere;
     }
+
+    dialog {
+      margin: 0 0 0 auto;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 16px 0 0 16px;
+      width: min(520px, 100%);
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background: #05091055;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open] {
+        animation: slide 0.16s ease-out;
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(32px);
+          opacity: 0.5;
+        }
+      }
+    }
+    .dense article,
+    .dense section,
+    .dense .thought {
+      padding: 9px;
+    }
+    .dense article {
+      margin-bottom: 6px;
+    }
+    .dense article strong {
+      margin: 4px 0;
+      font-size: 14px;
+    }
+    .dense main {
+      gap: 9px;
+    }
+    @media (hover: hover) {
+      .thought:not(:hover):not(:focus-within) [data-idea="expand"] {
+        opacity: 0;
+      }
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -749,6 +792,7 @@
       $('[data-name="Inbox"]').textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
       studioDraw(r);
+      document.body.classList.toggle("dense", pref("dense") === "1");
       document.body.classList.toggle("slim", pref("slim") === "1");
       $("#projects").innerHTML = [...new Set([project, "Game", ...r.projects])]
         .map((x) => "<option>" + esc(x) + "</option>")
@@ -839,7 +883,8 @@
                 "<small><em>P" +
                 t.priority +
                 "</em>" +
-                esc([t.area, t.feature].filter(Boolean).join(" · ")) +
+                areaBadge(t.area) +
+                esc(t.feature ? " · " + t.feature : "") +
                 " · #" +
                 t.id +
                 "</small><strong>" +
@@ -1554,6 +1599,19 @@
           .join("")
       );
     }
+
+    function areaBadge(area) {
+      const hue = [...String(area)].reduce(
+        (h, c) => (h * 31 + c.codePointAt(0)) % 360,
+        0,
+      );
+      return (
+        '<span style="color:hsl(' + hue + ' 68% 77%)">' + esc(area) + "</span>"
+      );
+    }
+    modal.addEventListener("close", () => {
+      if (!modal.open) modal.scrollTop = 0;
+    });
 
     start().catch(fail);
   </script>

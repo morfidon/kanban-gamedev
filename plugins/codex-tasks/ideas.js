@@ -90,7 +90,7 @@ function renderIdeas() {
     .map(
       ([area, rows]) =>
         '<div class="ideaGroup"><h3>' +
-        esc(area) +
+        areaBadge(area) +
         " <small>" +
         rows.length +
         "</small></h3>" +

@@ -505,8 +505,13 @@ function settings(create = false, after) {
   if (!create) {
     const options = document.createElement("div");
     options.innerHTML =
-      '<label class="flag" title="Korzysta z limitu Codexa"><input type="checkbox" id="autoPref">Kategoria AI dla pomysłów</label><label class="flag"><input type="checkbox" id="sound">Dźwięk nowych alertów</label>';
+      '<label class="flag"><input type="checkbox" id="dense">Widok kompaktowy</label><label class="flag" title="Korzysta z limitu Codexa"><input type="checkbox" id="autoPref">Kategoria AI dla pomysłów</label><label class="flag"><input type="checkbox" id="sound">Dźwięk nowych alertów</label>';
     modal.querySelector("form").after(options);
+    $("#dense").checked = pref("dense") === "1";
+    $("#dense").onchange = (e) => {
+      remember("dense", +e.target.checked);
+      document.body.classList.toggle("dense", e.target.checked);
+    };
     $("#autoPref").checked = $("#autoIdeas").checked;
     $("#autoPref").onchange = () => $("#autoIdeas").click();
     $("#sound").checked = pref("sound") === "1";
