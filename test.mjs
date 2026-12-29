@@ -41,6 +41,57 @@ try {
   );
   assert.equal((await b({})).cwd, realpathSync(process.cwd()));
   assert.equal((await b({ project: "Other" })).cwd, "");
+  const project = "Factory";
+  const suggest = {
+    project,
+    action: "suggest",
+    title: "HUD w 720p",
+    area: "UI",
+    details: "HUD.gd",
+    confidence: 92,
+    difficulty: 2,
+    impact: "high",
+    risk: "low",
+  };
+  assert.equal((await a(suggest)).tasks[0].status, "Inbox");
+  assert.equal((await b({ ...suggest, title: "HUD w 720p!" })).isError, true);
+  assert.equal(
+    (await b({ action: "claim", id: 1, project, thread })).isError,
+    true,
+  );
+  await a({ action: "accept", project, id: 1 });
+  const owner = await a({ project, id: 1, action: "claim", thread });
+  await a({
+    project,
+    action: "add",
+    title: "Panel",
+    files: "ui/HUD.gd",
+    feature: "Panel",
+  });
+  assert.equal(
+    (await b({ project, id: 2, action: "claim", thread })).isError,
+    true,
+  );
+  assert.equal((await b({ project })).tasks[1].conflicts.length, 1);
+  await a({
+    project,
+    id: 1,
+    action: "review",
+    note: "Sprawdź wygląd",
+    key: owner.key,
+  });
+  const question = (await b({ project })).tasks[0].checks[0];
+  assert.equal(question.area, "UI");
+  await a({ project, action: "measure", id: 1, scenario: "factory", fps: 77 });
+  assert.equal((await b({ project })).benchmarks[0].fps, 77);
+  assert.equal((await b({ project: "Inna" })).benchmarks.length, 0);
+  assert.equal(
+    (await a({ project, action: "measure", scenario: "x", fps: -1 })).isError,
+    true,
+  );
+  console.log(
+    "PASS Inbox, deduplication, file conflicts, contextual checks, benchmark isolation",
+  );
   const board = (await a({}, "tools/list")).tools[0];
   assert.equal(board._meta["openai/ui"].entrypoints[0].type, "global");
   assert.match(
@@ -175,3 +226,61 @@ try {
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
+
+import { queue } from "./plugins/codex-tasks/queue.mjs";
+import { importReport } from "./plugins/codex-tasks/report.mjs";
+import { audit } from "./plugins/codex-tasks/audit.mjs";
+const cards = Array.from({ length: 5 }, (_, i) => ({
+  id: i + 1,
+  status: "To Do",
+  history: [],
+  depends: [],
+  risk: "low",
+}));
+const config = {
+  project: "test",
+  op: "queueStart",
+  parallel: 2,
+  limit: 1,
+  jobs: cards.map((t) => ({ id: t.id, version: 0 })),
+};
+let active = 0,
+  peak = 0;
+const { queue: q } = queue(
+  config,
+  () => ({ tasks: cards }),
+  async (job, run, open, done) => {
+    assert(job.worktree);
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    active--;
+    done(job.id === 1 ? "block" : "review");
+  },
+);
+while (q.active) await new Promise((r) => setTimeout(r, 10));
+assert.equal(peak, 2);
+assert.equal(q.jobs.filter((x) => x.state === "Pominięto").length, 3);
+const media = mkdtempSync(join(tmpdir(), "media-"));
+try {
+  const claim = { thread: randomUUID(), id: 1, project: "Test" };
+  const dir = join(media, ".kanban-captures", claim.thread);
+  mkdirSync(dir, { recursive: true });
+  for (const file of ["before", "after"])
+    writeFileSync(join(dir, file + ".png"), readFileSync("preview.png"));
+  const parsed = [];
+  assert.deepEqual(
+    importReport(
+      (o) => parsed.push(o),
+      claim,
+      media,
+      'BENCH {"scenario":"example","fps":60}',
+    ),
+    [],
+  );
+  assert.equal(parsed[0].action, "pair");
+  assert.equal(parsed[1].fps, 60);
+} finally {
+  rmSync(media, { recursive: true, force: true });
+}
+if (process.env.TEST_GIT_AUDIT) assert.match(audit(process.cwd(), 1), /TODO/);
+console.log("PASS batch cutoff, capture and measurement import, history audit");

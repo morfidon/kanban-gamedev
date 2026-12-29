@@ -1,3 +1,4 @@
+import { history, measure } from "./performance.mjs";
 import { audit } from "./audit.mjs";
 import { queue } from "./queue.mjs";
 import { conflicts, questions } from "./checks.mjs";
@@ -48,7 +49,21 @@ function decisions(project) {
 db.exec(
   "CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, project TEXT, content BLOB)",
 );
+db.exec("CREATE TABLE IF NOT EXISTS benchmarks(project TEXT,data TEXT)");
 async function start(a) {
+  check(
+    [
+      "models",
+      "start",
+      "playtest",
+      "queueStatus",
+      "queueStart",
+      "queueStop",
+      "photo",
+      "decisions",
+    ].includes(a.op),
+    "Nieznana operacja",
+  );
   if (a.op === "playtest") {
     const commit = revision(folderFor(a.project));
     return run({
@@ -117,9 +132,10 @@ const html = readFileSync(
 ).replace("/*studio*/", () =>
   readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
 );
-const uri = "ui://codex-tasks/board-v31";
+const uri = "ui://codex-tasks/board-v40";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
+  "measure",
   "pair",
   "suggest",
   "accept",
@@ -156,6 +172,13 @@ function run(a = {}) {
     commit = "",
   } = a;
   check(typeof project === "string" && project.trim(), "Podaj projekt");
+  if (action === "measure")
+    return measure(
+      db,
+      { ...a, project },
+      folderFor(project),
+      run({ project }).tasks,
+    );
   if (action) check(actions.includes(action), "Nieznana akcja");
   for (const v of [agent, note, title, area, details, commit, thread])
     check(typeof v === "string", "Oczekiwano tekstu");
@@ -308,7 +331,7 @@ function run(a = {}) {
         t.thread = thread;
       }
       if (action === "edit") {
-        check(title.trim(), "Brak tytułu");
+        check(t.status === names[0] && title.trim(), "Edytuj kartę w To Do.");
         Object.assign(t, { title, details, area, priority });
       }
       check(
@@ -354,13 +377,16 @@ function run(a = {}) {
       );
     }
     const projects = db
-      .prepare("SELECT project FROM boards ORDER BY project")
+      .prepare(
+        "SELECT project FROM boards UNION SELECT project FROM decisions UNION SELECT project FROM benchmarks UNION SELECT project FROM folders ORDER BY project",
+      )
       .all()
       .map((r) => r.project);
     db.exec("COMMIT");
     return {
       project,
       projects,
+      benchmarks: history(db, project),
       decisions: decisions(project),
       cwd: folderFor(project),
       selected: t?.id,
@@ -393,7 +419,7 @@ const tools = [
   {
     name: "task",
     description:
-      "suggest to Inbox with details containing evidence and steps, risk/impact low|medium|high, confidence 0-100 and difficulty 1-10. Only accept or reject at user request. add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
+      "measure records actual scenario, optional id/commit, fps, low (1%), ram (MB), draw calls. suggest to Inbox with details containing evidence and steps, risk/impact low|medium|high, confidence 0-100 and difficulty 1-10. Only accept or reject at user request. add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
     inputSchema: {
       type: "object",
       required: ["action"],
@@ -406,6 +432,11 @@ const tools = [
         before: str,
         after: str,
         files: str,
+        scenario: str,
+        fps: { type: "number" },
+        low: { type: "number" },
+        ram: { type: "number" },
+        draw: { type: "number" },
         feature: str,
         audit: int,
         source: int,
@@ -486,7 +517,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.3.1" },
+        serverInfo: { name: "codex-tasks", version: "0.4.0" },
       };
     case "ping":
       return {};

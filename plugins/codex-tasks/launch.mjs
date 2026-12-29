@@ -1,3 +1,4 @@
+import { importReport } from "./report.mjs";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { directory, checkout } from "./project.mjs";
@@ -89,7 +90,7 @@ export function connect(executable = null) {
     listen: (fn) => (listener = fn),
     async init() {
       await call("initialize", {
-        clientInfo: { name: "kanban_gamedev", version: "0.3.1" },
+        clientInfo: { name: "kanban_gamedev", version: "0.4.0" },
       });
       write({ method: "initialized" });
     },
@@ -127,6 +128,15 @@ export async function launch(a, run, open = connect, onEnd = () => {}) {
 
     try {
       if (claim) {
+        if (action !== "block") {
+          const warnings = importReport(run, claim, workspace.folder, note);
+          if (warnings.length) {
+            note += "\n" + warnings.join("\n");
+            action = "review";
+          }
+          if (a.reviewer && action === "complete" && !a.audit)
+            action = "review";
+        }
         run({ ...claim, action, note });
         if (action !== "block")
           for (const line of note
@@ -274,6 +284,18 @@ export async function launch(a, run, open = connect, onEnd = () => {}) {
           a.decisions
         : "",
       a.review,
+      !a.review
+        ? "Jeśli zadanie zmienia wygląd i masz działający mechanizm zrzutów, wykonaj porównywalne ujęcia przed i po. Zapisz je jako .kanban-captures/" +
+          thread.id +
+          "/before.png i after.png względem katalogu pracy. Nie dodawaj ich do Git. Gdy nie możesz ocenić wyglądu wybierz REVIEW."
+        : "",
+      'Dla rzeczywistych pomiarów wydajności dołącz osobny wiersz BENCH {"scenario":"zapis, trasa, sprzęt, ustawienia","fps":80,"low":55,"ram":2048,"draw":100}. RAM w MB, low oznacza 1% low. Pomiń niezmierzone wartości. Nie kopiuj liczb z przykładu.',
+      task.files ? "Planowane pliki: " + task.files : "",
+      task.feature ? "Funkcja: " + task.feature : "",
+      (task.history || [])
+        .filter((h) => h.action === "comment")
+        .map((h) => h.note)
+        .join("\n"),
       'W raporcie po statusie dodaj tylko potwierdzone propozycje spoza zakresu, każdą jako pojedynczą linię INBOX {"title":"problem","area":"UI","details":"dowód, plik, kroki naprawy i test","confidence":90,"impact":"high","risk":"low","difficulty":2}. Skala low/medium/high, pewność 0–100, trudność 1–10. Nie wymyślaj wyników.',
       (a.review ? "Przeprowadź audyt dla zadania #" : "Zrealizuj zadanie #") +
         id +

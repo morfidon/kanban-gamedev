@@ -29,10 +29,19 @@ export function brief(id) {
   const catalog = reviewers();
   const file = catalog.get(id);
   if (!file) throw Error("Brak wybranego recenzenta. Sprawdź GAME_AGENTS.");
-  let text = readFileSync(file, "utf8");
+  const root =
+    process.env.GAME_AGENTS ||
+    join(dirname(process.argv[1]), "../../../ai-agent-gamedev");
+  const references = ["PROTOCOL.md", "guides/evidence.md"]
+    .map((f) => join(root, f))
+    .filter((p) => existsSync(p))
+    .map((p) => readFileSync(p, "utf8"));
+  const original = readFileSync(file, "utf8");
+  let text = [...references, original].join("\n");
+
   if (id.startsWith("Workflow/"))
     for (const [key, path] of catalog) {
-      if (key.startsWith("Agent/") && text.includes(basename(path, ".md")))
+      if (key.startsWith("Agent/") && original.includes("/" + basename(path)))
         text += "\n" + readFileSync(path, "utf8");
     }
   return (

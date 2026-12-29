@@ -1,10 +1,21 @@
-# Kanban GameDev
+# Kanban GameDev · 0.4.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
-[**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
+[**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
+
+## Od pomysłu do testu w grze
+
+| Co chcesz zrobić? | Gdzie kliknąć? |
+|---|---|
+| Sprawdzić ostatnie 30 commitów | [Niedokończone](#10-niedokończone) → [Inbox](#2-inbox) |
+| Wybrać recenzenta i ustalić zasady gry | [Agenci](#1-agenci) · [Decyzje](#3-decyzje) |
+| Zapisać uwagę bez wychodzenia z gry | [Playtest](#4-playtest) · `Ctrl + Alt + K` |
+| Puścić serię drobnych poprawek | [Quick Wins](#6-quick-wins) → [Kolejka](#9-kolejka) · [Konflikty](#7-konflikty) |
+| Ocenić wynik | [Przed / po](#8-przed-i-po) · [Wydajność](#12-wydajność) |
+| Sprawdzić, co zostało do zrobienia | [Funkcje](#11-funkcje) · [Pytania po zakończeniu](#5-co-jeszcze-sprawdzić) |
 
 ## Instalacja na Windowsie
 
@@ -93,7 +104,7 @@ node test.mjs
 node plugins/codex-tasks/tasks.mjs --web
 ~~~
 
-Sprawdzono lokalny interfejs WWW, rezerwacje MCP, tworzenie worktree w Git i pobieranie modeli. Uruchamianie wątku i wieloturowy cel przetestowano na symulowanym serwerze. Natywny widok MCP Apps, skrypty Windows i otwieranie rozmów wymagają sprawdzenia na docelowej instalacji.
+Sprawdzono lokalny interfejs WWW, rezerwacje MCP, tworzenie worktree w Git i pobieranie modeli. Uruchamianie wątku i wieloturowy cel przetestowano na symulowanym serwerze. Natywny widok MCP Apps, skrypty Windows (w tym globalny skrót Playtest) i otwieranie rozmów wymagają sprawdzenia na docelowej instalacji.
 
 </details>
 
@@ -101,11 +112,13 @@ Sprawdzono lokalny interfejs WWW, rezerwacje MCP, tworzenie worktree w Git i pob
 
 ### 1. Agenci
 
-Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev) obok tego repo albo ustaw `GAME_AGENTS` na pełną ścieżkę do zaufanej kopii i uruchom tablicę ponownie. W formularzu Start wybierz recenzenta lub workflow. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy. Lista pochodzi z lokalnych plików Markdown. Workflow dołącza instrukcje agentów wymienionych po identyfikatorze.
+Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev). Dla Board.cmd umieść katalog `ai-agent-gamedev` obok `kanban-gamedev`. Dla pluginu zainstalowanego w pamięci podręcznej ustaw zmienną użytkownika `GAME_AGENTS` na pełną ścieżkę do zaufanej kopii i uruchom Codexa ponownie. W formularzu Start wybierz recenzenta lub workflow. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy. Lista pochodzi z lokalnych plików Markdown. Workflow dołącza instrukcje agentów wymienionych po identyfikatorze.
 
 ### 2. Inbox
 
 „Sprawdź przekazywanie rudy z pociągu do huty. Dodaj do Inbox tylko problemy z dowodami”. Przeczytaj ocenę agenta i dodaj uwagę przez **Omów**, zaakceptuj do kolejki lub odrzuć. Pewność to szacunek agenta. Powtarzające się tytuły są odrzucane po normalizacji. Raport z przycisku Start importuje do 20 poprawnych wierszy INBOX.
+
+![Inbox z przykładowymi propozycjami do oceny](inbox-preview.png)
 
 ### 3. Decyzje
 
@@ -127,9 +140,9 @@ Zobacz zaakceptowane propozycje bez blokujących zależności. Filtr wymaga nisk
 
 Wpisz pliki przy edycji karty. Tablica porównuje nazwy z polem Pliki, tytułem i opisem aktywnych zadań. Przy kolizji poczekaj, wybierz worktree albo świadomie uruchom mimo konfliktu. To ostrzeżenie o możliwym nakładaniu zmian. Nie monitoruje edytora ani niezapowiedzianych zmian.
 
-### 8. Przed / po
+### 8. Przed i po
 
-Otwórz Review lub Completed, dodaj dwa zrzuty tej samej sceny i przesuń suwak. Zdjęcia o tych samych wymiarach dają najlepsze porównanie. Agent MCP z rezerwacją może przesłać parę przez akcję `pair`. Brak automatycznej kamery gry.
+Otwórz Review lub Completed, dodaj dwa zrzuty tej samej sceny i przesuń suwak. Zdjęcia o tych samych wymiarach dają najlepsze porównanie. Agent MCP z rezerwacją może przesłać parę przez akcję `pair`. Dla zmian wizualnych wątek z tablicy otrzymuje polecenie skorzystania z dostępnej w projekcie kamery testowej. Importer szuka plików `before.png` oraz `after.png` w `.kanban-captures/<UUID wątku>/`. Katalog można wykluczyć w lokalnym Git. Bez mechanizmu przechwytywania w grze dodaj zdjęcia ręcznie.
 
 ### 9. Kolejka
 
@@ -142,3 +155,7 @@ Wybierz 1–100 commitów i uruchom audyt. Agent dostaje skrócony log z nazwami
 ### 11. Funkcje
 
 Wpisz tę samą nazwę funkcji na kilku kartach, np. „Pociągi”. **Funkcje** pokazują ukończone karty względem wszystkich zaakceptowanych oraz brakujące zadania. Kliknij grupę, żeby przefiltrować tablicę. Każda karta ma tę samą wagę.
+
+### 12. Wydajność
+
+Zapisuj rzeczywiste pomiary ręcznie lub przez MCP (`measure`). Używaj tej samej nazwy scenariusza dla tego samego zapisu, trasy, sprzętu i ustawień. Widzisz 200 ostatnich wpisów. Różnice odnoszą się do poprzedniego wpisu o dokładnie tej samej nazwie. Pomarańczowy sygnalizuje spadek FPS lub wzrost zużycia zasobów. Możesz powiązać pomiar z kartą i podać commit worktree. Puste pole commita odczytuje wersję z folderu tablicy. Wątek z tablicy może też zwrócić do pięciu wierszy `BENCH` z danymi JSON. Wtedy wersja pochodzi z katalogu pracy agenta. Aplikacja nie uruchamia wbudowanego benchmarku gry. Porównanie nie rozstrzyga przyczyny zmiany.

@@ -402,3 +402,85 @@ addPanel("Funkcje", () => {
       render();
     };
 });
+function benchmarks() {
+  const metrics = {
+    fps: "FPS",
+    low: "1% low",
+    ram: "RAM MB",
+    draw: "Draw calls",
+  };
+  const series = snapshot.benchmarks || [];
+  const rows = series.map((m, i) => {
+    const previous = series.slice(i + 1).find((p) => p.scenario === m.scenario);
+    const changes = Object.entries(metrics)
+      .filter(([k]) => m[k] != null)
+      .map(([k, label]) => {
+        const delta =
+          previous?.[k] != null ? +(m[k] - previous[k]).toFixed(2) : null;
+        const worse = ["ram", "draw"].includes(k) ? delta > 0 : delta < 0;
+        return (
+          "<span>" +
+          label +
+          ' <strong style="display:inline">' +
+          m[k] +
+          "</strong>" +
+          (delta
+            ? '<span style="color:' +
+              (worse ? "#ffa77c" : "#75edbe") +
+              '"> ' +
+              (delta > 0 ? "+" : "") +
+              delta +
+              "</span>"
+            : "") +
+          "</span>"
+        );
+      });
+    return (
+      "<hr><small>" +
+      esc(new Date(m.at).toLocaleString("pl")) +
+      " " +
+      (m.id ? " · #" + m.id : "") +
+      "</small><strong>" +
+      esc(m.scenario) +
+      '</strong><div class="pair">' +
+      changes.join("") +
+      "</div><small>" +
+      esc(m.commit) +
+      "</small>"
+    );
+  });
+  panel(
+    "Wydajność",
+    '<form><label>Scenariusz<input name="scenario" required placeholder="Zapis · trasa · sprzęt · ustawienia" list="runs"></label><datalist id="runs">' +
+      [...new Set(series.map((m) => m.scenario))]
+        .map((x) => "<option>" + esc(x) + "</option>")
+        .join("") +
+      '</datalist><div class="pair">' +
+      Object.entries(metrics)
+        .map(
+          ([k, label]) =>
+            "<label>" +
+            label +
+            '<input type="number" step="any" min="0" name="' +
+            k +
+            '"></label>',
+        )
+        .join("") +
+      '<label>Karta #<input name="id" type="number" min="1"></label><label>Commit<input name="commit" placeholder="Bieżący"></label></div><footer><button class="primary">Zapisz pomiar</button></footer></form>' +
+      rows.join(""),
+  );
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const fields = Object.fromEntries(new FormData(e.target));
+    for (const k of [...Object.keys(metrics), "id"])
+      if (fields[k]) fields[k] = Number(fields[k]);
+      else delete fields[k];
+    try {
+      await change("measure", null, fields);
+      benchmarks();
+    } catch (err) {
+      fail(err);
+    }
+  };
+}
+addPanel("Wydajność", benchmarks);

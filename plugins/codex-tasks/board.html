@@ -387,7 +387,13 @@
     let previous = "";
     function draw(r) {
       $("#error").textContent = "";
-      const state = JSON.stringify([project, r.decisions, r.tasks, r.projects]);
+      const state = JSON.stringify([
+        project,
+        r.benchmarks,
+        r.decisions,
+        r.tasks,
+        r.projects,
+      ]);
       if (previous === state) return;
       previous = state;
       $("#error").textContent = "";
@@ -784,7 +790,7 @@
       if (embed) {
         await send("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "Codex Tasks", version: "0.3.1" },
+          appInfo: { name: "Codex Tasks", version: "0.4.0" },
           appCapabilities: {},
         });
         parent.postMessage(

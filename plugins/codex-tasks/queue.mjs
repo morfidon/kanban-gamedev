@@ -22,6 +22,7 @@ export function queue(a, run, launch) {
     const t = tasks.find((t) => t.id === id);
     if (
       !t ||
+      t.audit ||
       t.status !== "To Do" ||
       t.history.length !== version ||
       seen.has(id) ||
