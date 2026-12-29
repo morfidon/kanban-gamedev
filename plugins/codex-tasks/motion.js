@@ -141,11 +141,27 @@ function repaint(fn) {
       fadeIn(el);
       continue;
     }
+    if (old.lane !== item.lane && item.lane === "Completed") completeCard(el);
+    if (item.note && item.note !== old.note)
+      fadeIn(el.querySelector(".activity"));
+    if (item.count && item.count !== old.count)
+      play(
+        el.querySelector(".fileCount"),
+        [
+          { transform: "translateY(5px)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        190,
+      );
     const dx = old.rect.left - rect.left,
       dy = old.rect.top - rect.top;
     const scale = old.rect.width / rect.width;
     if (Math.abs(dx) + Math.abs(dy) > 1 || Math.abs(scale - 1) > 0.01) {
       const cross = old.lane !== item.lane || old.area !== item.area;
+      if (cross && (old.lane === "Idea" || item.lane === "Idea")) {
+        fly(el, old.rect, rect, 320);
+        continue;
+      }
       play(
         el,
         [
@@ -161,4 +177,102 @@ function repaint(fn) {
       );
     }
   }
+}
+function cleanup(anim, fn) {
+  if (!anim) return fn();
+  anim.finished.then(fn, fn);
+}
+function tick(el) {
+  if (!detailed() || !el) return;
+  const mark = document.createElement("span");
+  mark.className = "tick";
+  mark.setAttribute("aria-hidden", "true");
+  mark.innerHTML =
+    '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>';
+  el.append(mark);
+  play(
+    mark.firstChild.firstChild,
+    [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+    240,
+    "draw",
+  );
+  cleanup(
+    play(
+      mark,
+      [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.77 }, { opacity: 0 }],
+      720,
+      "check",
+    ),
+    () => mark.remove(),
+  );
+}
+function completeCard(el) {
+  tick(el);
+  pulse(el);
+  const stats = $("#stats");
+  play(
+    stats,
+    [{ transform: "translateY(4px)", color: "#75edbe" }, { transform: "none" }],
+    310,
+    "score",
+    250,
+  );
+}
+function ghost(el, rect) {
+  const copy = el.cloneNode(true);
+  for (const node of [copy, ...copy.querySelectorAll("*")]) {
+    for (const a of [...node.attributes])
+      if (a.name === "id" || a.name.startsWith("data-"))
+        node.removeAttribute(a.name);
+  }
+  copy.inert = true;
+  copy.setAttribute("aria-hidden", "true");
+  copy.classList.add("ghost");
+  Object.assign(copy.style, {
+    position: "fixed",
+    pointerEvents: "none",
+    margin: "0",
+    left: rect.left + "px",
+    top: rect.top + "px",
+    width: rect.width + "px",
+    height: rect.height + "px",
+    zIndex: 12,
+    overflow: "hidden",
+  });
+  document.body.append(copy);
+  return copy;
+}
+// Scroll containers clip transformed descendants. Let a non-interactive
+// copy travel between containers while the destination is already usable.
+function fly(el, from, to, ms) {
+  if (!detailed()) return fadeIn(el);
+  const copy = ghost(el, to);
+  const dx = from.left - to.left,
+    dy = from.top - to.top;
+  const anim = play(
+    copy,
+    [
+      {
+        transform: "translate(" + dx + "px," + dy + "px) scale(.96)",
+        opacity: 0.75,
+      },
+      { transform: "none", opacity: 1 },
+    ],
+    ms,
+    "travel",
+  );
+  const reveal = play(
+    el,
+    [{ opacity: 0 }, { opacity: 1 }],
+    100,
+    "reveal",
+    ms - 90,
+  );
+  cleanup(anim, () => {
+    copy.remove();
+    reveal?.cancel();
+  });
+}
+function online(ok) {
+  document.body.classList.toggle("offline", !ok);
 }
