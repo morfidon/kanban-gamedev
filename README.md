@@ -1,10 +1,23 @@
-# Kanban GameDev · 0.12.0
+# Kanban GameDev · 0.12.1
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
 [**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Pomysły](#pomysły-i-burza-mózgów) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
+
+## 0.12.1 · Odczyt archiwum z SQLite
+
+Przy otwarciu tablicy bez filtra SQLite zwraca dla ukończonej karty liczbę zdarzeń i ostatni wpis zatwierdzenia lub ukończenia. Gdy takiego wpisu brakuje, zwraca ostatnie zdarzenie. Aplikacja pomija parsowanie pozostałych zdarzeń tych kart w JavaScript. Otwieranie karty, wyszukiwanie, aktualizacje przyrostowe i pełne odczyty MCP zachowują wcześniejsze działanie.
+
+| Liczba kart | Wpisy na kartę (maks.) | Poprzedni odczyt | Skrócony odczyt |
+|---:|---:|---:|---:|
+| 11 500 | 2 | 107,5 ms | 76,7 ms |
+| 2 000 | 50 | 152,3 ms | 59,3 ms |
+
+Mediany siedmiu naprzemiennych prób w jednym uruchomieniu `node tests/archive.mjs`. Baza SQLite w pamięci, 90% kart ukończonych. Pomiar obejmuje przygotowanie danych po stronie serwera, bez HTTP i renderowania.
+
+W [GitHub Actions](https://github.com/morfidon/kanban-gamedev/actions/workflows/performance.yml) podsumowanie każdego przebiegu pokazuje start serwera z migracją testowej bazy, czas od nawigacji do wykrycia widocznej kolumny, długość pierwszego żądania API i czas od odpowiedzi do wykrycia kolumny. Dwa ostatnie pomiary zawierają się w czasie otwarcia tablicy.
 
 ## 0.12.0 · Wyszukiwanie i praca wielu agentów
 
