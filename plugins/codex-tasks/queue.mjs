@@ -1,7 +1,8 @@
 const queues = new Map();
-export function queue(a, run, launch) {
+export function queue(a, run, launch, journal) {
   const { project } = a;
-  let q = queues.get(project);
+  if (a.op === "queueStop") journal?.stop(project);
+  let q = journal ? journal.get(project) : queues.get(project);
   if (a.op === "queueStop" && q) q.stop = true;
   if (a.op !== "queueStart") return { queue: q ?? null };
   if (q?.active) throw Error("Kolejka już działa.");
@@ -36,12 +37,26 @@ export function queue(a, run, launch) {
     return { id, version, state: "Czeka" };
   });
   q = { active: true, stop: false, failed: 0, jobs: selected };
-  queues.set(project, q);
+  if (journal) journal.begin(project, q);
+  else queues.set(project, q);
+  function checkpoint() {
+    try {
+      journal?.save(project, q);
+    } catch (error) {
+      q.stop = true;
+      console.error(error.message);
+    }
+  }
   async function worker() {
     while (!q.stop && q.failed < limit) {
       const job = selected.find((x) => x.state === "Czeka");
       if (!job) return;
       job.state = "Pracuje";
+      checkpoint();
+      if (q.stop) {
+        job.state = "Pominięto";
+        return;
+      }
       try {
         let resolve;
         const completed = new Promise((r) => (resolve = r));
@@ -69,11 +84,13 @@ export function queue(a, run, launch) {
         job.state = e.message;
         q.failed++;
       }
+      checkpoint();
     }
   }
   Promise.all(Array.from({ length: parallel }, worker)).finally(() => {
     q.active = false;
     for (const x of selected) if (x.state === "Czeka") x.state = "Pominięto";
+    checkpoint();
   });
   return { queue: q };
 }

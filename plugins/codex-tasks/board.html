@@ -1203,6 +1203,7 @@
           !old ||
           old.status !== "In Progress" ||
           t.status !== old.status ||
+          t.interrupted !== old.interrupted ||
           t.cloudId !== old.cloudId ||
           t.history.length <= old.history.length ||
           !t.history.slice(old.history.length).every((h) => h.action === "note")
@@ -2406,7 +2407,10 @@
     let previousAlerts, sound;
     function alerts() {
       return tasks.filter(
-        (t) => ["Blocked", "Review"].includes(t.status) || t.conflicts?.length,
+        (t) =>
+          t.interrupted ||
+          ["Blocked", "Review"].includes(t.status) ||
+          t.conflicts?.length,
       );
     }
     function attention() {
@@ -2424,11 +2428,13 @@
               '<button data-alert="' +
               t.id +
               '">' +
-              (t.status === "Blocked"
-                ? "Blokada"
-                : t.status === "Review"
-                  ? "Do sprawdzenia"
-                  : "Konflikt") +
+              (t.interrupted
+                ? "Przerwana sesja"
+                : t.status === "Blocked"
+                  ? "Blokada"
+                  : t.status === "Review"
+                    ? "Do sprawdzenia"
+                    : "Konflikt") +
               " · #" +
               t.id +
               " " +
@@ -2502,9 +2508,11 @@
       return (
         "<small>" +
         [
-          at
-            ? '<span data-since="' + esc(at) + '">' + elapsed(at) + "</span>"
-            : "",
+          t.interrupted
+            ? "Przerwana sesja"
+            : at
+              ? '<span data-since="' + esc(at) + '">' + elapsed(at) + "</span>"
+              : "",
           t.cloudId ? "Cloud" : t.isolated ? "Worktree" : "",
           t.changed
             ? '<span class="fileCount">Edytowane pliki · ' +

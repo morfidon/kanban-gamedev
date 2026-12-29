@@ -1,3 +1,4 @@
+import { owner, recover, queueJournal } from "./recovery.mjs";
 import { storage } from "./store.mjs";
 import { makeIdeas } from "./ideas.mjs";
 import { recent, selectProject } from "./recent.mjs";
@@ -67,6 +68,11 @@ function config(project) {
   return { cwd, valid, env };
 }
 const internal = Symbol();
+recover(db, store);
+const journal = queueJournal(db, store);
+function managedRun(a) {
+  return a.action === "claim" ? run({ ...a, [internal]: true }) : run(a);
+}
 const watching = new Set();
 function watch(project, id, key, cloudId) {
   if (watching.has(cloudId)) return;
@@ -276,7 +282,7 @@ async function start(a) {
   }
   a.decisions = decisions(a.project);
   if (["queueStart", "queueStop", "queueStatus"].includes(a.op))
-    return queue(a, run, launch);
+    return queue(a, managedRun, launch, journal);
 
   let review = brief(a.reviewer);
   if (a.op === "start") {
@@ -295,14 +301,14 @@ async function start(a) {
     result = await discover(
       "catalog",
       async () => ({
-        ...(await launch({ ...a, review }, run)),
+        ...(await launch({ ...a, review }, managedRun)),
         reviewers: [...reviewers().keys()].sort(),
       }),
       15000,
     );
   } else {
     try {
-      result = await launch({ ...a, review }, run);
+      result = await launch({ ...a, review }, managedRun);
     } catch (err) {
       discovery.delete("catalog");
       throw err;
@@ -749,6 +755,7 @@ function run(a = {}, webSince = null, lazyArchive = false) {
         );
         delete t.changed;
         t.isolated = !!a.isolated;
+        if (a[internal]) t.launchOwner = owner;
         key = t.key = randomUUID();
         Object.assign(t, { agent, thread, status: names[1] });
       }
@@ -764,7 +771,11 @@ function run(a = {}, webSince = null, lazyArchive = false) {
           t.changed = a.changed;
         if (a[internal] && a.cloudId) t.cloudId = a.cloudId;
         t.status = names[{ note: 1, block: 2, review: 3, complete: 4 }[action]];
-        if (action !== "note") delete t.key;
+        if (t.cloudId || action !== "note") delete t.launchOwner;
+        if (action !== "note") {
+          delete t.key;
+          delete t.interrupted;
+        }
       }
       if (action === "pair") {
         check(t.status !== "In Progress" || t.key === a.key, "Brak rezerwacji");
@@ -787,6 +798,8 @@ function run(a = {}, webSince = null, lazyArchive = false) {
           "Odśwież kartę i potwierdź zwolnienie bieżącej rezerwacji z aktualną wersją.",
         );
         t.status = names[0];
+        delete t.launchOwner;
+        delete t.interrupted;
         delete t.cloudId;
         delete t.key;
         delete t.agent;
@@ -886,11 +899,13 @@ function run(a = {}, webSince = null, lazyArchive = false) {
       ...config(project),
       selected: t?.id,
       key,
-      tasks: (action ? [t] : tasks).map(({ key, undo, ...rest }) => ({
-        canUndo: !!undo,
-        ...rest,
-        conflicts: rest.status === "To Do" ? overlaps(rest) : [],
-      })),
+      tasks: (action ? [t] : tasks).map(
+        ({ key, undo, launchOwner, ...rest }) => ({
+          canUndo: !!undo,
+          ...rest,
+          conflicts: rest.status === "To Do" ? overlaps(rest) : [],
+        }),
+      ),
     };
   } catch (e) {
     if (db.isTransaction) db.exec("ROLLBACK");

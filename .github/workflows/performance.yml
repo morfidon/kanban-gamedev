@@ -23,6 +23,7 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright-core@1.66.1
       - run: ./node_modules/.bin/playwright-core install --with-deps chromium
       - run: node tests/migrate.mjs
+      - run: node tests/recovery.mjs
       - run: node tests/archive.mjs
       - run: node tests/flow.mjs
       - run: node tests/scale.mjs

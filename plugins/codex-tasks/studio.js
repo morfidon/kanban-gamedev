@@ -290,7 +290,23 @@ async function batch(wins) {
         setTimeout(() => {
           if (modal.open && target.isConnected) status().catch(fail);
         }, 2500);
-      } else $("#resetQueue").onclick = () => batch([]).catch(fail);
+      } else {
+        const waiting = q.jobs.filter(
+          (j) => j.state === "Wstrzymano po restarcie",
+        );
+        const remaining = waiting
+          .map((j) =>
+            tasks.find(
+              (t) =>
+                t.id === j.id && ready(t) && t.history.length === j.version,
+            ),
+          )
+          .filter(Boolean);
+        if (remaining.length)
+          $("#resetQueue").textContent =
+            "Wybierz pozostałe (" + remaining.length + ")";
+        $("#resetQueue").onclick = () => batch(remaining).catch(fail);
+      }
       return;
     }
     const { models, cwd, valid } = await api({ op: "models" });

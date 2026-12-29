@@ -44,6 +44,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       },
     ])
       send({ method: "item/completed", params: { threadId, item } });
+    if (process.env.MOCK_HOLD) continue;
     if (goal) {
       send({ method: "turn/completed", params: { threadId, turn } });
       send({
