@@ -35,6 +35,15 @@ for await (const line of createInterface({ input: process.stdin })) {
   send({ id, result });
   if (method === "turn/start") {
     const { threadId } = params;
+    for (const item of [
+      { type: "agentMessage", phase: "commentary", text: "Checking save" },
+      {
+        type: "fileChange",
+        status: "completed",
+        changes: [{ path: "a.gd" }, { path: "a.gd" }],
+      },
+    ])
+      send({ method: "item/completed", params: { threadId, item } });
     if (goal) {
       send({ method: "turn/completed", params: { threadId, turn } });
       send({

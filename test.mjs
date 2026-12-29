@@ -116,8 +116,30 @@ try {
   assert.equal(promoted.status, "To Do");
   assert.equal(promoted.area, "Eksploracja");
   assert.equal(promoted.title, promoted.original);
-  const { makeIdeas, cleanVariants } =
+  const revision = promoted.history.length;
+  assert.equal(
+    (await a({ ...thought, action: "undo", version: revision - 1 })).isError,
+    true,
+  );
+  await a({ ...thought, action: "undo", version: revision });
+  assert.equal((await a({ project: "Ideas" })).tasks[0].status, "Idea");
+  await a({ ...thought, action: "promote" });
+  const claimed = await a({ ...thought, action: "claim", thread });
+  assert.equal(
+    (await b({ ...thought, action: "undo", version: revision + 3 })).isError,
+    true,
+  );
+  await a({ ...thought, action: "complete", key: claimed.key, note: "Done" });
+  await a({ ...thought, action: "release", note: "0.626" });
+  assert.equal((await b({ project: "Ideas" })).tasks[0].release, "0.626");
+  const { makeIdeas, cleanVariants, assess } =
     await import("./plugins/codex-tasks/ideas.mjs");
+  const assessment = assess({ partner: 9, similar: [2, 2, 3, 7] }, [
+    { id: 2 },
+    { id: 3 },
+  ]);
+  assert.deepEqual(assessment.similar, [2, 3]);
+  assert.equal(assessment.partner, 0);
   assert.throws(() => cleanVariants([{}]));
   const classified = [];
   const schedule = makeIdeas(
@@ -225,12 +247,14 @@ await assert.rejects(
 );
 assert.equal(events.length, 0);
 const r = await launch(args, run, mock);
-for (let i = 0; i < 100 && events.length < 2; i++)
+for (let i = 0; i < 100 && events.length < 4; i++)
   await new Promise((resolve) => setTimeout(resolve, 20));
 assert.equal(events[0].thread, r.thread);
-assert.equal(events[1].action, "complete");
-assert.equal(events[1].key, "private");
-assert.equal(events[1].note, "Test OK");
+assert.equal(events[1].note, "Checking save");
+assert.equal(events[2].changed, 1);
+assert.equal(events[3].action, "complete");
+assert.equal(events[3].key, "private");
+assert.equal(events[3].note, "Test OK");
 console.log("PASS mock Codex thread, model validation and status");
 
 import { execFileSync } from "node:child_process";
@@ -271,10 +295,10 @@ try {
     "saved",
   );
   assert.equal(readFileSync(file, "utf8"), "local");
-  for (let i = 0; i < 100 && events.length < 2; i++)
+  for (let i = 0; i < 100 && events.length < 4; i++)
     await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(events[1].action, "complete");
-  assert.equal(events[1].note, "Test OK");
+  assert.equal(events[3].action, "complete");
+  assert.equal(events[3].note, "Test OK");
   console.log("PASS real isolated Git checkout and simulated multi-turn goal");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
