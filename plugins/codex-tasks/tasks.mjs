@@ -5,7 +5,7 @@ import { branchOf, submit, status } from "./cloud.mjs";
 import { history, measure } from "./performance.mjs";
 import { audit } from "./audit.mjs";
 import { queue } from "./queue.mjs";
-import { conflicts, questions } from "./checks.mjs";
+import { conflictIndex, conflicts, questions } from "./checks.mjs";
 import { attach, revision } from "./media.mjs";
 import { directory } from "./project.mjs";
 import { reviewers, brief } from "./reviewers.mjs";
@@ -503,11 +503,12 @@ function run(a = {}) {
         oldStatus = undefined;
       } else if (action === "claim" && id == null) {
         const active = store.active(project);
+        const overlaps = conflictIndex(active);
         const chosen = tasks.find(
           (x) =>
             (!a.area || x.area === area) &&
             x.depends.every((i) => find(i)?.status === names[4]) &&
-            (a.isolated || a.override || !conflicts(x, active).length),
+            (a.isolated || a.override || !overlaps(x).length),
         );
         if (chosen) {
           t = store.card(project, chosen.id);
@@ -822,6 +823,7 @@ function run(a = {}) {
         : []
       : tasks.filter((x) => x.status === "In Progress" && !x.isolated);
     db.exec("COMMIT");
+    const overlaps = conflictIndex(active);
     if (action && t?.pendingAI) scheduleIdeas(project);
     return {
       project,
@@ -834,7 +836,7 @@ function run(a = {}) {
       tasks: (action ? [t] : tasks).map(({ key, undo, ...rest }) => ({
         canUndo: !!undo,
         ...rest,
-        conflicts: rest.status === "To Do" ? conflicts(rest, active) : [],
+        conflicts: rest.status === "To Do" ? overlaps(rest) : [],
       })),
     };
   } catch (e) {
