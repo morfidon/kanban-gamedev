@@ -388,3 +388,63 @@ function revealTask(t) {
   }
   show(t);
 }
+function focusTransition(on) {
+  const menu = $("#panels");
+  if (on && detailed()) {
+    const copy = ghost(menu, menu.getBoundingClientRect());
+    copy.classList.add("menuGhost");
+    cleanup(
+      play(
+        copy,
+        [{ opacity: 1 }, { opacity: 0, transform: "translateX(-35px)" }],
+        180,
+      ),
+      () => copy.remove(),
+    );
+  }
+  render();
+  if (!on)
+    play(
+      menu,
+      [
+        { transform: "translateX(-35px)", opacity: 0 },
+        { transform: "none", opacity: 1 },
+      ],
+      215,
+    );
+  fadeIn($("#ideas"));
+}
+function saveEffect() {
+  const el = $("#notice");
+  if (!el.textContent.startsWith("Zapisano")) return;
+  fadeIn(el);
+  tick(el);
+}
+new MutationObserver((records) => {
+  if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === 3)))
+    saveEffect();
+}).observe($("#notice"), { childList: true });
+document.addEventListener("click", (e) => {
+  const summary = e.target.closest("summary");
+  if (!summary || e.defaultPrevented || !detailed()) return;
+  const el = summary.parentElement;
+  if (!el.matches("details")) return;
+  const before = el.getBoundingClientRect().height;
+  requestAnimationFrame(() => {
+    if (!el.isConnected || !detailed()) return;
+    const after = el.getBoundingClientRect().height;
+    if (Math.abs(before - after) < 2) return;
+    const animation = play(
+      el,
+      [
+        { height: before + "px", overflow: "hidden" },
+        { height: after + "px", overflow: "hidden" },
+      ],
+      185,
+      "fold",
+    );
+    cleanup(animation, () => {
+      if (el.open && el === ideasBox) renderIdeas();
+    });
+  });
+});

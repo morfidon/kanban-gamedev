@@ -181,7 +181,7 @@
     [hidden] {
       display: none;
     }
-    #panels button {
+    :is(#panels, .menuGhost) button {
       font-size: 13px;
       padding: 6px 10px;
     }
@@ -421,7 +421,7 @@
       display: none;
     }
 
-    #panels {
+    :is(#panels, .menuGhost) {
       display: flex;
       flex-direction: column;
       position: fixed;
@@ -433,7 +433,7 @@
       overflow: auto;
       gap: 4px;
     }
-    #panels button {
+    :is(#panels, .menuGhost) button {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -443,13 +443,13 @@
       padding: 9px 6px;
       font-size: 14px;
     }
-    #panels button svg {
+    :is(#panels, .menuGhost) button svg {
       margin: 0 3px;
       color: #99b2cd;
       flex-shrink: 0;
     }
-    #panels button:hover,
-    #panels button.current {
+    :is(#panels, .menuGhost) button:hover,
+    :is(#panels, .menuGhost) button.current {
       background: #213638;
       color: #80ebc5;
     }
@@ -468,7 +468,7 @@
     .slim #panels small {
       display: none;
     }
-    .slim #panels button {
+    .slim :is(#panels, .menuGhost) button {
       font-size: 0;
       gap: 0;
     }
@@ -492,7 +492,7 @@
       #panels small {
         display: none;
       }
-      #panels button {
+      :is(#panels, .menuGhost) button {
         white-space: nowrap;
         flex-shrink: 0;
       }
@@ -604,15 +604,56 @@
       background: #05091055;
     }
     @media (prefers-reduced-motion: no-preference) {
-      dialog[open] {
-        animation: slide 0.16s ease-out;
+      body:is([data-motion="subtle"], [data-motion="dynamic"]) dialog {
+        opacity: 0;
+        transform: translateX(32px);
+        pointer-events: none;
+        transition:
+          opacity 0.16s,
+          transform 0.16s,
+          display 0.16s allow-discrete,
+          overlay 0.16s allow-discrete;
       }
-      @keyframes slide {
-        from {
+      body:is([data-motion="subtle"], [data-motion="dynamic"]) dialog[open] {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+        transition-duration: 0.22s;
+      }
+      @starting-style {
+        body:is([data-motion="subtle"], [data-motion="dynamic"]) dialog[open] {
+          opacity: 0;
           transform: translateX(32px);
-          opacity: 0.5;
         }
       }
+      body:is([data-motion="subtle"], [data-motion="dynamic"])
+        :is(button, article, .thought) {
+        transition:
+          translate 0.12s,
+          scale 0.08s,
+          border-color 0.12s;
+      }
+      body:is([data-motion="subtle"], [data-motion="dynamic"])
+        :is(button, article, .thought):active {
+        scale: 0.98;
+      }
+      @media (hover: hover) {
+        body:is([data-motion="subtle"], [data-motion="dynamic"])
+          :is(article, .thought):hover {
+          translate: 0 -2px;
+        }
+      }
+      body[data-motion="minimal"] dialog[open] {
+        animation: appear 0.09s ease-out;
+      }
+      @keyframes appear {
+        from {
+          opacity: 0.6;
+        }
+      }
+    }
+    #notice:has(.tick) {
+      padding-right: 44px;
     }
     .dense article,
     .dense section,
@@ -1472,7 +1513,7 @@
       const on = pref("focus") !== "1";
       remember("focus", +on);
       $("#focusMode").setAttribute("aria-pressed", String(on));
-      render();
+      focusTransition(on);
     };
     $("#refresh").onclick = load;
     $("#add").onclick = () => show();
