@@ -583,6 +583,16 @@
       font-size: 13px;
       margin: 6px 0;
     }
+    main details button:not(.launch),
+    #groupBy {
+      font-size: 12px;
+      padding: 4px 8px;
+      margin-bottom: 10px;
+    }
+    main details summary {
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -801,7 +811,7 @@
             .filter((t) => t.status === s)
             .sort((a, b) =>
               i === 4
-                ? b.history.at(-1).at.localeCompare(a.history.at(-1).at)
+                ? doneAt(b).localeCompare(doneAt(a))
                 : a.priority - b.priority,
             );
           if (!items.length && [2, 3].includes(i)) return "";
@@ -813,42 +823,40 @@
             "　<small>" +
             items.length +
             "</small></h3>" +
-            (items
-              .map((t) => {
-                const wait = t.depends.filter(
-                  (id) => tasks.find((x) => x.id === id).status !== "Completed",
-                );
-                return (
-                  '<article tabindex="0" data-id="' +
-                  t.id +
-                  '">' +
-                  (i === 0 && !wait.length
-                    ? '<button class="launch" aria-label="Nowy wątek dla #' +
-                      t.id +
-                      '">Start</button>'
-                    : "") +
-                  "<small><em>P" +
-                  t.priority +
-                  "</em>" +
-                  esc([t.area, t.feature].filter(Boolean).join(" · ")) +
-                  " · #" +
-                  t.id +
-                  "</small><strong>" +
-                  esc(t.title) +
-                  "</strong><aside>" +
-                  esc(
-                    t.conflicts?.length
-                      ? "⚠ " + t.conflicts.join(", ")
-                      : t.agent || "",
-                  ) +
-                  (wait.length ? " Czeka na #" + wait.join(", #") : "") +
-                  "</aside>" +
-                  progressCard(t) +
-                  (cloudLink(t.cloudId) || link(t.thread)) +
-                  "</article>"
-                );
-              })
-              .join("") || "<small>Brak zadań</small>") +
+            (renderGroup(i, items, (t) => {
+              const wait = t.depends.filter(
+                (id) => tasks.find((x) => x.id === id).status !== "Completed",
+              );
+              return (
+                '<article tabindex="0" data-id="' +
+                t.id +
+                '">' +
+                (i === 0 && !wait.length
+                  ? '<button class="launch" aria-label="Nowy wątek dla #' +
+                    t.id +
+                    '">Start</button>'
+                  : "") +
+                "<small><em>P" +
+                t.priority +
+                "</em>" +
+                esc([t.area, t.feature].filter(Boolean).join(" · ")) +
+                " · #" +
+                t.id +
+                "</small><strong>" +
+                esc(t.title) +
+                "</strong><aside>" +
+                esc(
+                  t.conflicts?.length
+                    ? "⚠ " + t.conflicts.join(", ")
+                    : t.agent || "",
+                ) +
+                (wait.length ? " Czeka na #" + wait.join(", #") : "") +
+                "</aside>" +
+                progressCard(t) +
+                (cloudLink(t.cloudId) || link(t.thread)) +
+                "</article>"
+              );
+            }) || "<small>Brak zadań</small>") +
             "</section>"
           );
         })
@@ -1119,6 +1127,16 @@
               .join("")
           : "");
       modal.showModal();
+      if (t?.status === "Completed") {
+        const box = document.createElement("div");
+        box.innerHTML =
+          '<label>Wersja gry<input id="release" maxlength="40" placeholder="np. 0.626" value="' +
+          esc(t.release) +
+          '"></label><button id="tag">Zapisz wersję</button>';
+        modal.querySelector("form").after(box);
+        $("#tag").onclick = () =>
+          save("release", { note: $("#release").value });
+      }
       if (t && ["Completed", "Review"].includes(t.status)) followup(t);
       if (t && ["Review", "Completed"].includes(t.status)) comparison(t);
       if (t?.photo) displayPhoto(t.photo, modal.querySelector("h2"));
@@ -1181,6 +1199,30 @@
       };
     }
     $("main").onclick = (e) => {
+      if (e.target.closest("#groupBy")) {
+        remember("group", pref("group") === "version" ? "date" : "version");
+        render();
+        return;
+      }
+      const group = e.target.closest("[data-log]");
+      if (group) {
+        const rows = group.closest("details").querySelectorAll("article");
+        const text = [
+          group.closest("details").querySelector("summary").textContent,
+          ...[...rows].map((el) => {
+            const t = tasks.find((t) => t.id === +el.dataset.id);
+            return "- " + t.title + " (#" + t.id + ")";
+          }),
+        ].join("\n");
+        panel(
+          "Lista zmian",
+          '<textarea id="logText" rows="14" style="width:100%" readonly>' +
+            esc(text) +
+            "</textarea>",
+        );
+        $("#logText").select();
+        return;
+      }
       if (e.target.closest("a")) return;
       const el = e.target.closest("article");
       if (el)
@@ -1458,6 +1500,58 @@
           .join(" · ") +
         "</small>" +
         (note ? '<p class="activity">' + esc(note.slice(0, 240)) + "</p>" : "")
+      );
+    }
+
+    const doneAt = (t) =>
+      (
+        t.history.findLast((h) => ["approve", "complete"].includes(h.action)) ||
+        t.history.at(-1)
+      ).at;
+    function renderGroup(index, items, card) {
+      if (index !== 4 || !items.length) return items.map(card).join("");
+      const version = pref("group") === "version",
+        groups = new Map();
+      const today = new Date().toLocaleDateString("pl");
+      for (const t of items) {
+        const date = new Date(doneAt(t)).toLocaleDateString("pl");
+        const name = version
+          ? t.release || "Bez wersji"
+          : date === today
+            ? "Dzisiaj"
+            : date;
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(t);
+      }
+      const expanded = [...document.querySelectorAll("main details[open]")].map(
+        (x) => x.dataset.group,
+      );
+      return (
+        '<button id="groupBy">' +
+        (version ? "Grupuj według daty" : "Grupuj według wersji") +
+        "</button>" +
+        [...groups]
+          .map(([name, rows], n) => {
+            const key = JSON.stringify([project, version, name]);
+            return (
+              '<details data-group="' +
+              esc(key) +
+              '" ' +
+              (expanded.includes(key) ||
+              (version ? n === 0 : name === "Dzisiaj") ||
+              $("#query").value
+                ? "open"
+                : "") +
+              "><summary>" +
+              esc(name) +
+              " · " +
+              rows.length +
+              "</summary><button data-log>Lista zmian</button>" +
+              rows.map(card).join("") +
+              "</details>"
+            );
+          })
+          .join("")
       );
     }
 

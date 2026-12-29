@@ -301,6 +301,7 @@ const scheduleIdeas = makeIdeas(
   (a) => run({ ...a, action: "ideaResult", agent: "Codex", [internal]: true }),
 );
 const actions = [
+  "release",
   "idea",
   "categorize",
   "sortIdea",
@@ -595,6 +596,13 @@ function run(a = {}) {
       if (action === "pair") {
         check(t.status !== "In Progress" || t.key === a.key, "Brak rezerwacji");
         t.pair = [attach(db, project, a.before), attach(db, project, a.after)];
+      }
+      if (action === "release") {
+        check(
+          t.status === "Completed" && note.length <= 40,
+          "Sprawdź wersję i status",
+        );
+        t.release = note.trim();
       }
       if (action === "approve") {
         check(t.status === names[3], "Zadanie poza Review");
