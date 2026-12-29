@@ -670,11 +670,6 @@
     .dense main {
       gap: 9px;
     }
-    @media (hover: hover) {
-      .thought:not(:hover):not(:focus-within) [data-idea="expand"] {
-        opacity: 0;
-      }
-    }
     section.drop {
       outline: 2px dashed #75edbe;
     }
@@ -826,6 +821,172 @@
     }
     .ghost {
       background: #202834;
+    }
+    html {
+      color-scheme: dark;
+      scrollbar-color: #58677c #141a23;
+      scrollbar-width: thin;
+    }
+    :root {
+      --surface: #1e2632;
+      --edge: #303b4b;
+      --muted: #b7c5d6;
+      --accent: #75edbe;
+    }
+    body {
+      max-width: 2100px;
+    }
+    @media (min-width: 2101px) {
+      #panels {
+        left: calc((100% - 2100px) / 2);
+      }
+    }
+    header,
+    nav,
+    footer {
+      gap: 12px;
+    }
+    nav {
+      margin: 24px 0 16px;
+    }
+    main section {
+      padding: 16px;
+      border-radius: 12px;
+      min-height: 0;
+    }
+    main section:not(:has(article)) {
+      background: #141a22;
+    }
+    main article,
+    .thought {
+      background: var(--surface);
+      border-color: var(--edge);
+      border-radius: 10px;
+    }
+    main article:last-child,
+    .thought:last-child {
+      margin-bottom: 0;
+    }
+    main article strong {
+      line-height: 1.42;
+      font-weight: 625;
+      margin: 4px 0;
+      letter-spacing: -0.12px;
+    }
+    main article aside,
+    main article small,
+    time {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    article aside:empty {
+      display: none;
+    }
+    article a {
+      font-size: 14px;
+      min-height: 28px;
+      padding-block: 4px;
+    }
+    #ideas button,
+    #ideaDetail button,
+    main details button,
+    #groupBy {
+      min-height: 32px;
+    }
+    #ideas button.ideaText {
+      word-break: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.42;
+      text-align: left;
+      padding: 0;
+      min-height: 24px;
+    }
+    .flag {
+      min-height: 36px;
+      margin-block: 4px;
+      cursor: pointer;
+    }
+    .flag input {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.64;
+      cursor: default;
+    }
+    [aria-busy="true"] {
+      cursor: progress;
+    }
+    input::placeholder,
+    textarea::placeholder {
+      color: #a7b6c8;
+      opacity: 1;
+    }
+    input,
+    textarea,
+    select {
+      min-width: 0;
+    }
+    :is(main, #ideaGroups, #panels) :focus-visible {
+      outline-offset: -2px;
+    }
+    summary {
+      padding-block: 4px;
+      min-height: 28px;
+    }
+    button,
+    input,
+    textarea,
+    select {
+      border-radius: 8px;
+    }
+    :is(button, summary, a, article) {
+      touch-action: manipulation;
+    }
+    @media (hover: hover) {
+      main article:hover,
+      .thought:hover {
+        border-color: #587568;
+        box-shadow: 0 4px 12px #080c1236;
+      }
+    }
+    @media (pointer: coarse) {
+      button,
+      #ideas button,
+      #ideaDetail button,
+      main details button,
+      #groupBy,
+      .flag,
+      summary,
+      article a {
+        min-height: 44px;
+      }
+    }
+    @media (max-width: 600px) {
+      header,
+      nav {
+        gap: 8px;
+      }
+      nav #query {
+        flex-basis: 60%;
+      }
+      #projects {
+        max-width: 48vw;
+      }
+      #stats {
+        margin-left: 0;
+      }
+      #notice {
+        max-width: calc(100vw - 24px);
+        overflow-wrap: anywhere;
+      }
+    }
+    @media (forced-colors: active) {
+      :focus-visible {
+        outline: 2px solid Highlight;
+      }
     }
   </style>
   <header>
@@ -1052,6 +1213,10 @@
       );
       $('[data-name="Inbox"] span').textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
+      $('[data-name="Inbox"]').setAttribute(
+        "aria-label",
+        $('[data-name="Inbox"] span').textContent,
+      );
       if (snapshot.project !== project) $("#recap").hidden = true;
       studioDraw(r);
       document.body.classList.toggle("dense", pref("dense") === "1");
@@ -1148,7 +1313,7 @@
                   t.id +
                   '">' +
                   (i === 0 && !wait.length
-                    ? '<button class="launch" aria-label="Nowy wątek dla #' +
+                    ? '<button class="launch" aria-label="Start · nowy wątek dla #' +
                       t.id +
                       '">Start</button>'
                     : "") +
@@ -1214,6 +1379,7 @@
             <p id="warning" role="alert"></p></form>`;
       modal.setAttribute("aria-label", "Uruchom zadanie " + t.title);
       modal.showModal();
+      $("#extra").focus();
       const go = $("#go"),
         model = $("#model"),
         effort = $("#effort"),
@@ -1621,7 +1787,18 @@
         );
     };
     $("main").onkeydown = (e) => {
-      if (e.key === "Enter" && e.target.matches("article")) e.target.click();
+      if (!e.target.matches("article")) return;
+      if (["Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        e.target.click();
+      }
+      if (
+        e.key === "F2" &&
+        e.target.closest("section").dataset.lane === "To Do"
+      ) {
+        e.preventDefault();
+        renameTask(e.target);
+      }
     };
     $("#projects").onchange = (e) => {
       project = e.target.value;
@@ -2021,12 +2198,26 @@
       true,
     );
     function areaBadge(area) {
-      const hue = [...String(area)].reduce(
-        (h, c) => (h * 31 + c.codePointAt(0)) % 360,
+      const colors = [
+        "#9fcaff",
+        "#c9b5ff",
+        "#88dfc7",
+        "#ffce92",
+        "#eeacca",
+        "#b9dd95",
+        "#92dce8",
+        "#ffb5a4",
+      ];
+      const hash = [...String(area)].reduce(
+        (h, c) => (h * 31 + c.codePointAt(0)) >>> 0,
         0,
       );
       return (
-        '<span style="color:hsl(' + hue + ' 68% 77%)">' + esc(area) + "</span>"
+        '<span style="color:' +
+        colors[hash % colors.length] +
+        '">' +
+        esc(area) +
+        "</span>"
       );
     }
     modal.addEventListener("close", () => {
@@ -2125,7 +2316,7 @@
     function shortcuts() {
       panel(
         "Skróty",
-        "<p>Ctrl / ⌘ K · Polecenia i projekty</p><p>I · Pomysł<br>N · Zadanie<br>/ · Szukaj<br>F · Skupienie<br>Esc · Zamknij panel lub opuść skupienie<br>Ctrl / ⌘ Z · Cofnij ostatnią edycję karty lub przeniesienie pomysłu<br>Ctrl / ⌘ Enter · Uruchom wątek<br>? · Skróty</p>",
+        "<p>Ctrl / ⌘ K · Polecenia i projekty</p><p>I · Pomysł<br>N · Zadanie<br>F2 · Zmień tytuł karty To Do<br>/ · Szukaj<br>F · Skupienie<br>Esc · Zamknij panel lub opuść skupienie<br>Ctrl / ⌘ Z · Cofnij ostatnią edycję karty lub przeniesienie pomysłu<br>Ctrl / ⌘ Enter · Uruchom wątek<br>? · Skróty</p>",
       );
     }
     function commands() {
@@ -2170,6 +2361,19 @@
         }
         if (!box.children.length) box.textContent = "Brak wyników";
       }
+      box.onkeydown = (e) => {
+        if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+        e.preventDefault();
+        const next =
+          e.key === "Home"
+            ? box.firstElementChild
+            : e.key === "End"
+              ? box.lastElementChild
+              : e.key === "ArrowUp"
+                ? e.target.previousElementSibling || input
+                : e.target.nextElementSibling || box.firstElementChild;
+        next?.focus();
+      };
       input.oninput = list;
       input.onkeydown = (e) => {
         if (e.key === "Enter") {
