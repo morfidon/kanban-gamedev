@@ -95,6 +95,16 @@ function patchList(root, markup) {
     [...root.querySelectorAll("article,.thought")].map((x) => [nodeKey(x), x]),
   );
   function sync(host, source) {
+    if (
+      host.dataset.lane === "Completed" &&
+      host.lastQuery !== $("#query").value
+    ) {
+      host.lastQuery = $("#query").value;
+      if (tasks.length > 500 && !host.contains(document.activeElement)) {
+        host.replaceChildren(...source.childNodes);
+        return;
+      }
+    }
     const old = [...host.childNodes],
       available = new Map();
     for (const el of old) {
@@ -128,10 +138,13 @@ function patchList(root, markup) {
         for (const a of next.attributes)
           if (el.getAttribute(a.name) !== a.value)
             el.setAttribute(a.name, a.value);
-        if (!(
-          el.matches("article") &&
-          el.querySelector("input:focus:not([readonly])")
-        ))
+        if (
+          !(el.matches("article,.thought") && el.isEqualNode(next)) &&
+          !(
+            el.matches("article") &&
+            el.querySelector("input:focus:not([readonly])")
+          )
+        )
           sync(el, next);
       }
       cursor = el.nextSibling;

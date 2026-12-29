@@ -1196,7 +1196,7 @@
         return false;
       const patches = [];
       for (const t of data.tasks) {
-        const index = tasks.findIndex((x) => x.id === t.id),
+        const index = taskPositions.get(t.id),
           old = tasks[index];
         if (
           !old ||
@@ -1210,8 +1210,9 @@
         patches.push({ index, t, old });
       }
       for (const { old, index, t } of patches) {
+        lastFilter = null;
         tasks[index] = t;
-        snapshot.tasks[snapshot.tasks.indexOf(old)] = t;
+        snapshot.tasks[positions.get(old.id)] = t;
         const el = $('main article[data-id="' + t.id + '"]');
         if (!el) continue;
         el.querySelector("aside + small")?.remove();
@@ -1302,9 +1303,14 @@
       }
       previous = state;
       $("#error").textContent = "";
+      positions.clear();
+      r.tasks.forEach((t, i) => positions.set(t.id, i));
+      lastFilter = null;
       tasks = r.tasks.filter(
         (t) => !["Idea", "ArchivedIdea"].includes(t.status),
       );
+      taskPositions.clear();
+      tasks.forEach((t, i) => taskPositions.set(t.id, i));
       $('[data-name="Inbox"] span').textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
       $('[data-name="Inbox"]').setAttribute(
@@ -1347,12 +1353,28 @@
     function render() {
       repaint(paintBoard);
     }
-    const searchIndex = new WeakMap(),
+    const positions = new Map(),
+      taskPositions = new Map(),
+      searchIndex = new WeakMap(),
       completionDates = new WeakMap();
     function searchable(t) {
       if (!searchIndex.has(t))
         searchIndex.set(t, JSON.stringify(t).toLowerCase());
       return searchIndex.get(t);
+    }
+    let lastFilter;
+    function matching(query) {
+      if (!query) {
+        lastFilter = null;
+        return tasks;
+      }
+      const source =
+        lastFilter?.tasks === tasks && query.startsWith(lastFilter.query)
+          ? lastFilter.rows
+          : tasks;
+      const rows = source.filter((t) => searchable(t).includes(query));
+      lastFilter = { tasks, query, rows };
+      return rows;
     }
     function paintBoard() {
       const query = $("#query").value.toLowerCase(),
@@ -1362,11 +1384,9 @@
       attention();
       const focus = pref("focus") === "1";
       document.body.classList.toggle("focus", focus);
-      let list = tasks.filter(
+      let list = matching(query).filter(
         (t) =>
-          (!feature || feature === t.feature) &&
-          (!area || t.area === area) &&
-          (!query || searchable(t).includes(query)),
+          (!feature || feature === t.feature) && (!area || t.area === area),
       );
       if (focus)
         list = [
@@ -1377,6 +1397,13 @@
             .slice(0, 3),
         ];
       $("main").classList.toggle("large", list.length > 250);
+      if (groupQuery !== query || groupProject !== project) {
+        filled.clear();
+        groupQuery = query;
+        groupProject = project;
+      }
+      deferredObserver?.disconnect();
+      deferred.clear();
       patchList(
         $("main"),
         ["To Do", "In Progress", "Blocked", "Review", "Completed"]
@@ -1402,7 +1429,7 @@
               "</small></h3>" +
               (renderGroup(i, items, (t) => {
                 const wait = t.depends.filter(
-                  (id) => tasks.find((x) => x.id === id).status !== "Completed",
+                  (id) => tasks[taskPositions.get(id)]?.status !== "Completed",
                 );
                 return (
                   '<article tabindex="0" data-id="' +
@@ -1440,7 +1467,34 @@
           })
           .join(""),
       );
+      for (const slot of document.querySelectorAll("main [data-deferred]"))
+        deferredObserver.observe(slot);
     }
+    let groupQuery, groupProject;
+    const deferred = new Map(),
+      filled = new Map();
+    function fillGroup(slot) {
+      if (!slot?.isConnected) return;
+      const build = deferred.get(slot.dataset.deferred);
+      if (!build) return;
+      deferredObserver.unobserve(slot);
+      deferred.delete(slot.dataset.deferred);
+      boundedSet(filled, slot.dataset.deferred, true);
+      slot.outerHTML = build();
+      $("main").lastMarkup = null;
+    }
+    const deferredObserver = window.IntersectionObserver
+      ? new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries)
+              if (entry.isIntersecting) fillGroup(entry.target);
+          },
+          { rootMargin: "600px" },
+        )
+      : null;
+    $("main").addEventListener("focusin", (e) =>
+      fillGroup(e.target.closest("details")?.querySelector("[data-deferred]")),
+    );
     async function startCard(t) {
       if (!snapshot.valid) return settings(false, () => startCard(t));
 
@@ -2038,8 +2092,13 @@
         return fallback;
       }
     }
+    function boundedSet(map, key, value) {
+      map.delete(key);
+      map.set(key, value);
+      if (map.size > 512) map.delete(map.keys().next().value);
+    }
     function remember(key, value) {
-      preferences.set(project + "\0" + key, String(value));
+      boundedSet(preferences, project + "\0" + key, String(value));
       try {
         localStorage.setItem("kg:" + project + ":" + key, value);
       } catch {}
@@ -2297,6 +2356,7 @@
         groups.get(name).push(t);
       }
       const expanded = expandedGroups;
+      let shown = 0;
       return (
         '<button id="groupBy">' +
         (version ? "Grupuj według daty" : "Grupuj według wersji") +
@@ -2307,6 +2367,17 @@
             const open =
               expanded.get(key) ?? (version ? n === 0 : name === "Dzisiaj");
             const visible = open || !!$("#query").value;
+            const build = () =>
+              "<button data-log>Lista zmian</button>" + rows.map(card).join("");
+            const delay =
+              visible &&
+              deferredObserver &&
+              $("#query").value &&
+              items.length > 250 &&
+              shown >= 30 &&
+              !filled.has(key);
+            if (visible) shown += rows.length;
+            if (delay) deferred.set(key, build);
             return (
               '<details data-group="' +
               esc(key) +
@@ -2317,10 +2388,15 @@
               " · " +
               rows.length +
               "</summary>" +
-              (visible
-                ? "<button data-log>Lista zmian</button>" +
-                  rows.map(card).join("")
-                : "") +
+              (delay
+                ? '<div data-deferred="' +
+                  esc(key) +
+                  '" style="height:' +
+                  (36 + 86 * rows.length) +
+                  'px"></div>'
+                : visible
+                  ? build()
+                  : "") +
               "</details>"
             );
           })
@@ -2335,7 +2411,7 @@
         const group = e.target;
         if (!group.matches("details[data-group]") || !group.isConnected) return;
         if (!$("#query").value)
-          expandedGroups.set(group.dataset.group, group.open);
+          boundedSet(expandedGroups, group.dataset.group, group.open);
         if (
           group.open !== !!group.querySelector("[data-log]") &&
           !$("#query").value
