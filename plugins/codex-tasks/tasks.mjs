@@ -487,6 +487,7 @@ function run(a = {}) {
             "release",
             "star",
             "variants",
+            "analysis",
             "companion",
           ].map((k) => [k, t[k] ?? null]),
         );
@@ -532,6 +533,7 @@ function run(a = {}) {
           check(a.area?.trim() && area.length <= 60, "Podaj kategorię");
           t.area = area.trim();
           if (t.title !== title.trim()) {
+            delete t.analysis;
             delete t.variants;
             delete t.companion;
           }
@@ -554,13 +556,16 @@ function run(a = {}) {
             );
             t.companion = other.title;
           } else delete t.companion;
+          delete t.analysis;
           delete t.variants;
           t.pendingAI = "expand";
         }
         if (action === "ideaResult") {
           if (a.failed) t.aiError = true;
-          else if (a.variants) t.variants = a.variants;
-          else t.area = area;
+          else if (a.variants) {
+            t.variants = a.variants;
+            t.analysis = a.analysis;
+          } else t.area = area;
         }
         if (action === "promote") {
           if (a.variant != null) {

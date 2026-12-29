@@ -52,6 +52,8 @@ function renderIdeas() {
   }
   const ideas = ideaList();
   const active = ideas.filter((t) => t.status === "Idea");
+  $("#inspire").hidden = $("#revisit").hidden = archive || !active.length;
+  $("#inspire").disabled = !active.some((t) => !waiting(t));
   $("#ideasCount").textContent = active.length;
   $("#archive").textContent = archive ? "Wróć do pomysłów" : "Archiwum";
   $("#archive").hidden = !archive && ideas.length === active.length;
@@ -138,6 +140,65 @@ async function ideaAct(t, action, data = {}, detail = false) {
     await load();
   }
 }
+$("#inspire").onclick = () => {
+  const items = ideaList().filter((t) => t.status === "Idea" && !waiting(t));
+  const t = items[Math.floor(Math.random() * items.length)];
+  if (t) {
+    if (t.variants) ideaDetail(t);
+    else ideaAct(t, "expandIdea", {}, true);
+  }
+};
+$("#revisit").onclick = () => {
+  const oldest = ideaList()
+    .filter((t) => t.status === "Idea")
+    .sort((a, b) => a.history.at(-1).at.localeCompare(b.history.at(-1).at))
+    .slice(0, 10);
+  const index = Number(pref("revisit", "0")) % oldest.length;
+  if (oldest[index]) {
+    remember("revisit", index + 1);
+    ideaDetail(oldest[index]);
+  }
+};
+function analysisHtml(a, others) {
+  if (!a) return "";
+  const same = others.filter((t) => a.similar.includes(t.id)),
+    partner = others.find((t) => t.id === a.partner);
+  const facts = [
+    ["Wartość", a.value],
+    ["Koszt", a.cost],
+    ["Ryzyko", a.risk],
+    ["Spójność", a.fit],
+  ]
+    .filter((x) => x[1])
+    .map(([k, v]) => "<p><small>" + k + "</small><br>" + esc(v) + "</p>")
+    .join("");
+  return (
+    (facts
+      ? "<details><summary>Ocena AI</summary>" + facts + "</details>"
+      : "") +
+    (same.length
+      ? "<p>Podobne · " +
+        same
+          .map(
+            (t) =>
+              '<button data-related="' +
+              t.id +
+              '">' +
+              esc(t.title) +
+              "</button>",
+          )
+          .join(" ") +
+        "</p>"
+      : "") +
+    (partner
+      ? "<p>Połącz z „" +
+        esc(partner.title) +
+        "” · " +
+        esc(a.reason) +
+        '</p><button id="partner">Rozwiń połączenie</button>'
+      : "")
+  );
+}
 function ideaDetail(t) {
   openIdeaId = t.id;
   ideaRevision = t.history.length;
@@ -188,9 +249,15 @@ function ideaDetail(t) {
  <hr>${match}<small>${esc(t.area)}</small> <button data-choice="sortIdea" ${disabled}>Dobierz kategorię</button>
  <button data-choice="expandIdea" ${disabled}>${t.variants ? "Inne warianty" : "Rozwiń z AI"}</button>
  ${t.companion ? "<p>Drugi pomysł · " + esc(t.companion) + "</p>" : ""}${busy ? "<p>Codex pracuje…</p>" : t.aiError || t.pendingAI ? "<p>Nie udało się uzyskać odpowiedzi. Sprawdź logowanie do Codexa i ponów.</p>" : ""}
- ${(t.variants || []).map((v, i) => `<hr><small>${["Prototyp", "Pełna wersja", "Alternatywa"][i]}</small><strong>${esc(v.title)}</strong><p>${esc(v.details)}</p><p>Test · ${esc(v.test)}</p><button data-choice="promote" data-v="${i}">Wybierz i przenieś →</button>`).join("")}`
+ ${analysisHtml(t.analysis, others)} ${(t.variants || []).map((v, i) => `<hr><small>${["Prototyp", "Pełna wersja", "Alternatywa"][i]}</small><strong>${esc(v.title)}</strong><p>${esc(v.details)}</p><p>Test · ${esc(v.test)}</p><button data-choice="promote" data-v="${i}">Wybierz i przenieś →</button>`).join("")}`
  }</div>`,
   );
+  for (const el of modal.querySelectorAll("[data-related]"))
+    el.onclick = () =>
+      ideaDetail(others.find((x) => x.id === +el.dataset.related));
+  if ($("#partner"))
+    $("#partner").onclick = () =>
+      ideaAct(t, "expandIdea", { source: t.analysis.partner }, true);
   for (const button of modal.querySelectorAll("[data-choice]"))
     button.onclick = () => {
       const action = button.dataset.choice;
