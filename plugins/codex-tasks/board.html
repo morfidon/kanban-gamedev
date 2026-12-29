@@ -499,6 +499,25 @@
         flex-shrink: 0;
       }
     }
+    #attention {
+      padding: 10px 16px;
+      background: #28241e;
+      border-left: 3px solid #edb964;
+      margin-bottom: 16px;
+      border-radius: 8px;
+      color: #ffda90;
+    }
+    #attention strong {
+      margin: 0 12px 0 0;
+      display: inline;
+    }
+    #attention button {
+      background: transparent;
+      color: #ffe9ca;
+      margin: 3px;
+      padding: 5px 9px;
+      overflow-wrap: anywhere;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -546,6 +565,7 @@
     </div>
     <div id="ideaGroups"></div>
   </details>
+  <div id="attention"></div>
   <main></main>
   <dialog></dialog>
   <div id="notice" role="status"></div>
@@ -674,6 +694,7 @@
     }
     function render() {
       renderIdeas();
+      attention();
       const list = tasks.filter(
         (t) =>
           (!feature || feature === t.feature) &&
@@ -1248,6 +1269,65 @@
         el.onclick = () => show(active.find((t) => t.id === +el.dataset.agent));
     }
     navigation();
+
+    let previousAlerts, sound;
+    function alerts() {
+      return tasks.filter(
+        (t) => ["Blocked", "Review"].includes(t.status) || t.conflicts?.length,
+      );
+    }
+    function attention() {
+      const rows = alerts(),
+        box = $("#attention");
+      box.hidden = !rows.length;
+      box.innerHTML =
+        "<strong>Wymaga Twojej uwagi</strong>" +
+        rows
+          .map(
+            (t) =>
+              '<button data-alert="' +
+              t.id +
+              '">' +
+              (t.status === "Blocked"
+                ? "Blokada"
+                : t.status === "Review"
+                  ? "Do sprawdzenia"
+                  : "Konflikt") +
+              " · #" +
+              t.id +
+              " " +
+              esc(t.title) +
+              "</button>",
+          )
+          .join("");
+      box.onclick = (e) => {
+        const t = rows.find((x) => x.id === +e.target.dataset.alert);
+        if (t) show(t);
+      };
+      const keys = rows.map((t) => project + "/" + t.id + "/" + t.status);
+      if (
+        previousAlerts?.project === project &&
+        keys.some((k) => !previousAlerts.keys.includes(k)) &&
+        pref("sound") === "1" &&
+        sound?.state === "running"
+      ) {
+        const tone = sound.createOscillator(),
+          gain = sound.createGain();
+        gain.gain.value = 0.04;
+        tone.connect(gain);
+        gain.connect(sound.destination);
+        tone.start();
+        tone.stop(sound.currentTime + 0.14);
+      }
+      previousAlerts = { project, keys };
+    }
+    function enableAudio() {
+      if (pref("sound") === "1" && window.AudioContext) {
+        sound ??= new AudioContext();
+        if (sound.state === "suspended") sound.resume().catch(() => {});
+      }
+    }
+    document.addEventListener("pointerdown", enableAudio);
 
     start().catch(fail);
   </script>

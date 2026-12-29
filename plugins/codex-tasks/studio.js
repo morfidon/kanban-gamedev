@@ -502,6 +502,17 @@ function settings(create = false, after) {
  <details ${current.env ? "open" : ""}><summary>Codex Cloud</summary><label>ID środowiska<input id="env" value="${esc(current.env)}"></label></details>
  <footer><button class="primary">Zapisz</button></footer></form>`,
   );
+  if (!create) {
+    const options = document.createElement("div");
+    options.innerHTML =
+      '<label class="flag"><input type="checkbox" id="sound">Dźwięk nowych alertów</label>';
+    modal.querySelector("form").after(options);
+    $("#sound").checked = pref("sound") === "1";
+    $("#sound").onchange = (e) => {
+      remember("sound", +e.target.checked);
+      enableAudio();
+    };
+  }
   modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
