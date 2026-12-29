@@ -132,6 +132,11 @@ function paintIdeas() {
 async function ideaAct(t, action, data = {}, detail = false) {
   try {
     const name = project;
+    if (data.source)
+      mergePreview(
+        t,
+        ideaList().find((x) => x.id === data.source),
+      );
     const result = await api({
       action,
       project: name,
@@ -150,8 +155,19 @@ async function ideaAct(t, action, data = {}, detail = false) {
       archive = false;
     }
     await load();
-    if (detail)
+    if (detail) {
       ideaDetail(ideaList().find((x) => x.id === t.id) || result.tasks[0]);
+      if (action === "starIdea")
+        play(
+          $('[data-choice="starIdea"]'),
+          [
+            { transform: "scale(.8)" },
+            { transform: "scale(1.25)" },
+            { transform: "none" },
+          ],
+          250,
+        );
+    }
   } catch (e) {
     fail(e);
     await load();
@@ -269,6 +285,7 @@ function ideaDetail(t) {
  ${analysisHtml(t.analysis, others)} ${(t.variants || []).map((v, i) => `<hr><small>${["Prototyp", "Pełna wersja", "Alternatywa"][i]}</small><strong>${esc(v.title)}</strong><p>${esc(v.details)}</p><p>Test · ${esc(v.test)}</p><button data-choice="promote" data-v="${i}">Wybierz i przenieś →</button>`).join("")}`
  }</div>`,
   );
+  if (t.variants) fadeIn($("#ideaDetail"));
   for (const el of modal.querySelectorAll("[data-related]"))
     el.onclick = () =>
       ideaDetail(others.find((x) => x.id === +el.dataset.related));
@@ -356,7 +373,8 @@ $("#captureIdea").onsubmit = async (e) => {
   if (!title || submit.disabled) return;
   submit.disabled = true;
   try {
-    await api({
+    const origin = ideaInput.getBoundingClientRect();
+    const saved = await api({
       action: "idea",
       title,
       agent: "Ty",
@@ -375,6 +393,9 @@ $("#captureIdea").onsubmit = async (e) => {
     ideasBox.open = true;
     ideaInput.focus();
     await load();
+    const el = $('[data-i="' + saved.selected + '"]');
+    if (project === name && el?.offsetWidth)
+      fly(el, origin, el.getBoundingClientRect(), 230);
   } catch (err) {
     fail(err);
   } finally {

@@ -801,6 +801,32 @@
     #recapText {
       color: #8debc5;
     }
+    #dropSpace {
+      border: 1px dashed #75edbe;
+      color: #75edbe;
+      padding: 20px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      text-align: center;
+      pointer-events: none;
+    }
+    .merge {
+      display: flex;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .merge span {
+      padding: 9px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: 1px solid #75edbe;
+      border-radius: 9px;
+      flex: 1;
+    }
+    .ghost {
+      background: #202834;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -1566,6 +1592,7 @@
       setInterval(
         () => {
           if (
+            !dragged &&
             (!modal.open || $("#ideaDetail")) &&
             (!document.hidden || pref("sound") === "1")
           )
@@ -1943,14 +1970,11 @@
         e.preventDefault();
         return;
       }
-      dragged = { t, project };
+      dragBegin(e, t);
       e.dataTransfer.setData("text/plain", id);
       $("main section").classList.add("drop");
     };
-    document.addEventListener("dragend", () => {
-      dragged = null;
-      $("main section")?.classList.remove("drop");
-    });
+    document.addEventListener("dragend", dragEnd);
     $("main").ondragover = (e) => {
       if (dragged && e.target.closest("section") === $("main section"))
         e.preventDefault();
@@ -1961,6 +1985,7 @@
         e.target.closest("section") === $("main section")
       ) {
         e.preventDefault();
+        dragged.dropped = true;
         ideaAct(dragged.t, "promote");
       }
     };

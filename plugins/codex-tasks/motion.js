@@ -448,3 +448,75 @@ document.addEventListener("click", (e) => {
     });
   });
 });
+function mergePreview(t, other) {
+  if (!detailed() || !other || !$("#ideaDetail")) return;
+  const pair = document.createElement("div");
+  pair.className = "merge";
+  pair.setAttribute("aria-hidden", "true");
+  for (const [index, idea] of [t, other].entries()) {
+    const card = document.createElement("span");
+    card.textContent = idea.title;
+    pair.append(card);
+    play(
+      card,
+      [
+        { transform: "translateX(" + (index ? 18 : -18) + "%)", opacity: 0 },
+        { transform: "translateX(0)", opacity: 1, offset: 0.55 },
+        { transform: "translateX(" + (index ? -34 : 34) + "%)", opacity: 0 },
+      ],
+      610,
+    );
+  }
+  $("#ideaDetail").prepend(pair);
+  cleanup(play(pair, [{ opacity: 1 }, { opacity: 1 }], 620, "merge"), () =>
+    pair.remove(),
+  );
+}
+function dragBegin(e, t) {
+  const el = e.target.closest(".thought"),
+    r = el.getBoundingClientRect();
+  dragged = { t, project, el, dx: e.clientX - r.left, dy: e.clientY - r.top };
+  e.dataTransfer.effectAllowed = "move";
+  if (detailed()) {
+    const copy = ghost(el, r);
+    copy.style.transform = "rotate(-1.6deg)";
+    copy.style.boxShadow = "0 12px 25px #0006";
+    e.dataTransfer.setDragImage(copy, dragged.dx, dragged.dy);
+    requestAnimationFrame(() => copy.remove());
+  }
+}
+function dropSpace(active) {
+  const lane = $("main section"),
+    slot = $("#dropSpace");
+  if (!!slot === active || !lane || !dragged) return;
+  repaint(() => {
+    if (!active) return slot.remove();
+    const space = document.createElement("div");
+    space.id = "dropSpace";
+    space.textContent = "→ To Do";
+    const { priority, id } = dragged.t;
+    const next = [...lane.querySelectorAll("article")].find((el) => {
+      const task = tasks.find((t) => t.id === +el.dataset.id);
+      return (
+        task &&
+        (task.priority > priority ||
+          (task.priority === priority && task.id > id))
+      );
+    });
+    lane.insertBefore(space, next || lane.querySelector(":scope > small"));
+  });
+}
+function dragEnd(e) {
+  if (!dragged) return;
+  const { el, dx, dy, dropped } = dragged;
+  dropSpace(false);
+  if (!dropped && detailed() && el.isConnected && e.clientX > 0) {
+    const r = el.getBoundingClientRect();
+    fly(el, { left: e.clientX - dx, top: e.clientY - dy }, r, 220);
+  }
+  dragged = null;
+  $("main section")?.classList.remove("drop");
+}
+document.addEventListener("dragover", (e) => {
+  if (dragged) dropSpace(e.target.closest("section") === $("main section"));
+});
