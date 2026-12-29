@@ -104,6 +104,22 @@ try {
     };
   });
   console.log(measurements);
+  if (process.env.SOAK) {
+    const cdp = await p.context().newCDPSession(p);
+    for (let step = 0; step <= 8; step++) {
+      if (step)
+        await p.evaluate(async () => {
+          for (let n = 0; n < 1200; n++) await load();
+        });
+      await cdp.send("HeapProfiler.collectGarbage");
+      const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+      console.log({
+        polls: step * 1200,
+        usedSize,
+        nodes: await p.locator("*").count(),
+      });
+    }
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
