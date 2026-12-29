@@ -301,6 +301,7 @@ const scheduleIdeas = makeIdeas(
   (a) => run({ ...a, action: "ideaResult", agent: "Codex", [internal]: true }),
 );
 const actions = [
+  "undo",
   "release",
   "idea",
   "categorize",
@@ -460,7 +461,51 @@ function run(a = {}) {
           t.history.length === a.version,
           "Karta zmieniona. Odśwież widok.",
         );
-      if (action === "restoreIdea") {
+      const undo = t.undo;
+      delete t.undo;
+      if (
+        [
+          "edit",
+          "release",
+          "promote",
+          "editIdea",
+          "categorize",
+          "archiveIdea",
+          "restoreIdea",
+          "starIdea",
+        ].includes(action)
+      ) {
+        t.undo = Object.fromEntries(
+          [
+            "status",
+            "title",
+            "area",
+            "priority",
+            "feature",
+            "files",
+            "details",
+            "release",
+            "star",
+            "variants",
+            "companion",
+          ].map((k) => [k, t[k] ?? null]),
+        );
+      }
+      if (action === "undo") {
+        check(
+          undo && a.version === t.history.length,
+          "Brak aktualnej zmiany do cofnięcia",
+        );
+        if (undo.status === "Idea" && t.status === "To Do")
+          check(
+            !tasks.some((x) => x.depends.includes(t.id)),
+            "Inne zadanie zależy od tej karty",
+          );
+        for (const [k, v] of Object.entries(undo)) {
+          if (v === null) delete t[k];
+          else t[k] = v;
+        }
+      } else if (action === "restoreIdea") {
         check(t.status === "ArchivedIdea", "Pomysł nie jest w archiwum");
         t.status = "Idea";
       } else if (t.status === "Idea" || t.status === "ArchivedIdea") {
@@ -684,7 +729,8 @@ function run(a = {}) {
       key,
       tasks: tasks
         .filter((x) => !action || x === t)
-        .map(({ key, ...rest }) => ({
+        .map(({ key, undo, ...rest }) => ({
+          canUndo: !!undo,
           ...rest,
           conflicts: rest.status === "To Do" ? conflicts(rest, tasks) : [],
         })),

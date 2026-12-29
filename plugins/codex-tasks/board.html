@@ -636,6 +636,12 @@
         opacity: 0;
       }
     }
+    section.drop {
+      outline: 2px dashed #75edbe;
+    }
+    article input {
+      width: 100%;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -733,7 +739,25 @@
         draw(m.params.structuredContent);
       }
     };
+    let undoEntry;
     async function api(a) {
+      const name = project;
+      const result = await callApi(a);
+      if (a.action && result.tasks?.[0]?.canUndo && name === project) {
+        const row = result.tasks[0];
+        undoEntry = { id: row.id, version: row.history.length, project: name };
+        const notice = $("#notice");
+        notice.textContent = "Zapisano #" + row.id + " ";
+        const button = document.createElement("button");
+        button.textContent = "Cofnij · Ctrl Z";
+        button.onclick = undoChange;
+        notice.append(button);
+        clearTimeout(notice.timer);
+        notice.timer = setTimeout(() => notice.replaceChildren(), 5000);
+      }
+      return result;
+    }
+    async function callApi(a) {
       const args = { project, ...a };
       if (embed) {
         const r = await send("tools/call", {
@@ -1270,6 +1294,19 @@
       }
       if (e.target.closest("a")) return;
       const el = e.target.closest("article");
+      if (
+        el &&
+        e.target.matches("strong") &&
+        el.closest("section") === $("main section")
+      ) {
+        clearTimeout(el.timer);
+        if (e.detail === 2) return renameTask(el);
+        el.timer = setTimeout(() => {
+          if (el.isConnected && !modal.open)
+            show(tasks.find((t) => t.id === +el.dataset.id));
+        }, 275);
+        return;
+      }
       if (el)
         (e.target.closest(".launch") ? startCard : show)(
           tasks.find((t) => t.id === +el.dataset.id),
@@ -1611,6 +1648,93 @@
     }
     modal.addEventListener("close", () => {
       if (!modal.open) modal.scrollTop = 0;
+    });
+
+    async function undoChange() {
+      if (undoEntry?.project !== project)
+        return fail(Error("Brak zmiany do cofnięcia w projekcie."));
+      const entry = undoEntry;
+      undoEntry = null;
+      $("#notice").replaceChildren();
+      try {
+        await api({ ...entry, action: "undo", agent: "Ty" });
+        await load();
+      } catch (e) {
+        fail(e);
+      }
+    }
+    function renameTask(el) {
+      const t = tasks.find((t) => t.id === +el.dataset.id);
+      if (t?.status !== "To Do") return;
+      const input = document.createElement("input");
+      input.value = t.title;
+      input.setAttribute("aria-label", "Zmień tytuł");
+      el.querySelector("strong").replaceWith(input);
+      input.onclick = (e) => e.stopPropagation();
+      input.onblur = () => {
+        if (input.isConnected) render();
+      };
+      input.onkeydown = async (e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") return render();
+        if (e.key === "Enter" && input.value.trim()) {
+          input.readOnly = true;
+          try {
+            const { area, details, priority } = t;
+            await change("edit", t, {
+              area,
+              details,
+              priority,
+              title: input.value.trim(),
+            });
+          } catch (err) {
+            fail(err);
+            input.readOnly = false;
+          }
+        }
+      };
+      input.select();
+    }
+    let dragged;
+    $("#ideaGroups").ondragstart = (e) => {
+      const id = e.target.closest("[data-i]")?.dataset.i;
+      const t = ideaList().find((x) => x.id === +id && x.status === "Idea");
+      if (!t) {
+        e.preventDefault();
+        return;
+      }
+      dragged = { t, project };
+      e.dataTransfer.setData("text/plain", id);
+      $("main section").classList.add("drop");
+    };
+    document.addEventListener("dragend", () => {
+      dragged = null;
+      $("main section")?.classList.remove("drop");
+    });
+    $("main").ondragover = (e) => {
+      if (dragged && e.target.closest("section") === $("main section"))
+        e.preventDefault();
+    };
+    $("main").ondrop = (e) => {
+      if (
+        dragged?.project === project &&
+        e.target.closest("section") === $("main section")
+      ) {
+        e.preventDefault();
+        ideaAct(dragged.t, "promote");
+      }
+    };
+    document.addEventListener("keydown", (e) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "z" &&
+        !e.shiftKey &&
+        !modal.open &&
+        !e.target.matches("input,textarea,select,[contenteditable]")
+      ) {
+        e.preventDefault();
+        undoChange();
+      }
     });
 
     start().catch(fail);

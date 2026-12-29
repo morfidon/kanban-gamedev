@@ -96,7 +96,7 @@ function renderIdeas() {
         "</small></h3>" +
         rows
           .map(
-            (t) => `<div class="thought" data-i="${t.id}">
+            (t) => `<div class="thought" draggable="true" data-i="${t.id}">
  <button data-idea="open" class="ideaText">${t.star ? "★ " : ""}${esc(t.title)}</button>
  ${waiting(t) ? "<small>" + (t.pendingAI === "sort" ? "AI dobiera kategorię…" : "AI rozwija pomysł…") + "</small>" : t.aiError || t.pendingAI ? "<small>AI niedostępne · zapisano lokalnie</small>" : ""}
  <div>${archive ? '<button data-idea="restoreIdea">Przywróć</button>' : '<button data-idea="expand">' + (t.variants ? "3 warianty" : "Rozwiń") + '</button><button data-idea="promote">→ To Do</button>'}</div></div>`,
