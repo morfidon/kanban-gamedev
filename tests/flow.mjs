@@ -112,14 +112,10 @@ try {
   };
   await checkPoll(204);
   const db = new DatabaseSync(join(home, "tasks.db"));
-  const old = JSON.parse(
-    db.prepare("SELECT data FROM boards WHERE project=?").get("Game").data,
-  );
-  old[0].history.at(-1).at = "2020-01-01T10:00:00.000Z";
-  db.prepare("UPDATE boards SET data=? WHERE project=?").run(
-    JSON.stringify(old),
-    "Game",
-  );
+  db.exec(`BEGIN IMMEDIATE;
+ UPDATE events SET data=json_set(data,'$.at','2020-01-01T10:00:00.000Z') WHERE project='Game' AND id=1;
+ UPDATE boards SET rev=rev+1 WHERE project='Game';
+ UPDATE cards SET rev=(SELECT rev FROM boards WHERE project='Game') WHERE project='Game' AND id=1;COMMIT;`);
   db.close();
   await checkPoll(200);
   await p.waitForSelector('article[data-id="1"]', { state: "detached" });

@@ -1,3 +1,4 @@
+import { storage } from "./store.mjs";
 import { makeIdeas } from "./ideas.mjs";
 import { recent, selectProject } from "./recent.mjs";
 import { branchOf, submit, status } from "./cloud.mjs";
@@ -20,9 +21,7 @@ import { randomUUID } from "node:crypto";
 const dir = process.env.TASK_HOME || join(homedir(), ".codex-tasks");
 mkdirSync(dir, { recursive: true });
 const db = new DatabaseSync(join(dir, "tasks.db"));
-db.exec(
-  "PRAGMA busy_timeout=8000; CREATE TABLE IF NOT EXISTS boards(project TEXT PRIMARY KEY, data TEXT NOT NULL)",
-);
+const store = storage(db, join(dir, "tasks.db"));
 db.exec(
   "CREATE TABLE IF NOT EXISTS folders(project TEXT PRIMARY KEY, cwd TEXT NOT NULL)",
 );
@@ -77,7 +76,7 @@ function watch(project, id, key, cloudId) {
     if (busy) return;
     busy = true;
     try {
-      const t = run({ project }).tasks.find((x) => x.id === id);
+      const t = store.card(project, id);
       if (t?.cloudId !== cloudId || t.status !== "In Progress") {
         clearInterval(timer);
         watching.delete(cloudId);
@@ -107,10 +106,10 @@ function watch(project, id, key, cloudId) {
   timer.unref();
 }
 for (const { project, data } of db
-  .prepare("SELECT project,data FROM boards")
+  .prepare("SELECT project,data FROM cards WHERE status='In Progress'")
   .all()) {
-  for (const t of JSON.parse(data))
-    if (t.cloudId && t.key) watch(project, t.id, t.key, t.cloudId);
+  const t = JSON.parse(data);
+  if (t.cloudId && t.key) watch(project, t.id, t.key, t.cloudId);
 }
 async function start(a) {
   check(typeof a.project === "string" && a.project.trim(), "Podaj projekt");
@@ -196,10 +195,7 @@ async function start(a) {
     }
   }
   if (a.op === "cloudReview") {
-    const t = JSON.parse(
-      db.prepare("SELECT data FROM boards WHERE project=?").get(a.project)
-        ?.data || "[]",
-    ).find((t) => t.id === a.id);
+    const t = store.card(a.project, a.id);
     check(t?.cloudId && t.key, "Brak aktywnego zadania Cloud");
     return run({
       project: a.project,
@@ -389,15 +385,16 @@ function run(a = {}) {
   );
   db.exec(action ? "BEGIN IMMEDIATE" : "BEGIN");
   try {
-    const tasks = JSON.parse(
-      db.prepare("SELECT data FROM boards WHERE project=?").get(project)
-        ?.data || "[]",
-    );
+    const tasks = action
+      ? store.candidates(project, action, id)
+      : store.list(project);
     if (a.cwd && !action) remember(project, a.cwd);
-    const find = (i) =>
-      tasks[i - 1]?.id === i ? tasks[i - 1] : tasks.find((t) => t.id === i);
-    let t = find(id),
+    const indexed = new Map(tasks.map((t) => [t.id, t]));
+    const find = (i) => indexed.get(i) || store.card(project, i);
+    let t = id != null ? store.card(project, id) : undefined,
       key;
+    let previousLength = t?.history.length ?? 0,
+      oldStatus = t?.status;
     if (action) {
       if (action === "add" || action === "suggest" || action === "idea") {
         const suggestion = action === "suggest";
@@ -461,7 +458,11 @@ function run(a = {}) {
             );
         }
         t = {
-          id: tasks.length + 1,
+          id: store
+            .sql(
+              "SELECT coalesce(max(id),0)+1 AS next FROM cards WHERE project=?",
+            )
+            .get(project).next,
           title,
           area,
           details,
@@ -498,20 +499,21 @@ function run(a = {}) {
           t.audit = a.audit;
         }
         if (a.image) t.photo = attach(db, project, a.image);
-        tasks.push(t);
+        previousLength = 0;
+        oldStatus = undefined;
       } else if (action === "claim" && id == null) {
-        const active = tasks.filter(
-          (x) => x.status === "In Progress" && !x.isolated,
+        const active = store.active(project);
+        const chosen = tasks.find(
+          (x) =>
+            (!a.area || x.area === area) &&
+            x.depends.every((i) => find(i)?.status === names[4]) &&
+            (a.isolated || a.override || !conflicts(x, active).length),
         );
-        t = tasks
-          .filter(
-            (x) =>
-              x.status === names[0] &&
-              (!a.area || x.area === area) &&
-              x.depends.every((i) => find(i)?.status === names[4]) &&
-              (a.isolated || a.override || !conflicts(x, active).length),
-          )
-          .sort((x, y) => x.priority - y.priority)[0];
+        if (chosen) {
+          t = store.card(project, chosen.id);
+          previousLength = t.history.length;
+          oldStatus = t.status;
+        }
       }
       check(
         t,
@@ -695,7 +697,7 @@ function run(a = {}) {
           thread || a[internal],
           "Odczytaj CODEX_THREAD_ID w powłoce bieżącego wątku lub użyj ID rozmowy nadrzędnej",
         );
-        const overlap = conflicts(t, tasks);
+        const overlap = conflicts(t, store.active(project));
         check(
           !overlap.length || a.isolated || a.override,
           "Konflikt plików: " +
@@ -806,10 +808,7 @@ function run(a = {}) {
           agent,
           status: t.status,
         });
-      db.prepare("INSERT OR REPLACE INTO boards VALUES (?,?)").run(
-        project,
-        JSON.stringify(tasks),
-      );
+      store.save(project, t, previousLength, oldStatus);
     }
     const projects = db
       .prepare(
@@ -817,10 +816,12 @@ function run(a = {}) {
       )
       .all()
       .map((r) => r.project);
+    const active = action
+      ? t.status === "To Do"
+        ? store.active(project)
+        : []
+      : tasks.filter((x) => x.status === "In Progress" && !x.isolated);
     db.exec("COMMIT");
-    const active = tasks.filter(
-      (x) => x.status === "In Progress" && !x.isolated,
-    );
     if (action && t?.pendingAI) scheduleIdeas(project);
     return {
       project,
@@ -830,13 +831,11 @@ function run(a = {}) {
       ...config(project),
       selected: t?.id,
       key,
-      tasks: tasks
-        .filter((x) => !action || x === t)
-        .map(({ key, undo, ...rest }) => ({
-          canUndo: !!undo,
-          ...rest,
-          conflicts: rest.status === "To Do" ? conflicts(rest, active) : [],
-        })),
+      tasks: (action ? [t] : tasks).map(({ key, undo, ...rest }) => ({
+        canUndo: !!undo,
+        ...rest,
+        conflicts: rest.status === "To Do" ? conflicts(rest, active) : [],
+      })),
     };
   } catch (e) {
     if (db.isTransaction) db.exec("ROLLBACK");
