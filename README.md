@@ -1,10 +1,24 @@
-# Kanban GameDev · 0.12.1
+# Kanban GameDev · 0.13.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
 [**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Pomysły](#pomysły-i-burza-mózgów) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
+
+## 0.13.0 · Odzyskiwanie pracy po awarii
+
+Po restarcie Windowsa uruchom **Board.cmd** lub otwórz tablicę w Codexie. Dla zadań uruchomionych z tablicy od wersji 0.13.0 Kanban sprawdza, czy proces prowadzący sesję nadal istnieje. Serwer WWW ponawia kontrolę co 30 sekund.
+
+1. W **Wymaga Twojej uwagi** wybierz **Przerwana sesja**. Karta zostaje w In Progress z rezerwacją. W historii znajdziesz ostatnie zapisane notatki oraz informacje o katalogu i gałęzi, jeśli powstał worktree.
+2. Użyj **Otwórz wątek** i sprawdź stan plików. Utrata połączenia z procesem Kanbana nie przesądza, czy agent zakończył pracę. Jeśli proces naprawdę się zatrzymał, **Przywróć** zwolni rezerwację i cofnie kartę do To Do. Nowy start w trybie worktree tworzy osobny katalog. Najpierw zabezpiecz zmiany z poprzedniego.
+3. Otwórz **Kolejkę**. Opcja **Wybierz pozostałe** pozwala przejrzeć oczekujące karty o nadal aktualnej wersji. Sprawdź model, limity i filtr ryzyka, a potem uruchom serię. Kanban nie powtarza automatycznie żadnego zadania.
+
+Cloud z zapisanym identyfikatorem nadal podlega monitorowaniu. Jeśli połączenie zniknęło podczas wysyłania, sprawdź w Cloud, czy zadanie dotarło. Rezerwacje utworzone bezpośrednio przez MCP pozostają pod kontrolą agenta. Wykrywanie używa nazwy komputera i identyfikatora procesu. Przy ponownym użyciu numeru przez inny proces albo braku uprawnień znacznik przerwania może się nie pojawić.
+
+**Szkice** formularzy, dodatkowego promptu i pomysłów zapisują się lokalnie w profilu przeglądarki. Otwórz ten sam formularz w tym samym projekcie. Dla edytowanych kart musi zgadzać się wersja. Po zapisie szkic znika. Tekst pozostaje na urządzeniu w postaci jawnej, więc nie wpisuj sekretów. Pliki dołącz ponownie. Jeśli host blokuje trwałą pamięć, szkice przetrwają tylko w otwartym widoku.
+
+Test `node tests/recovery.mjs` wymusza zamknięcie procesu w trakcie pracy symulowanego agenta w tymczasowym repozytorium Git. Sprawdza zachowanie wątku, blokady, worktree i kolejki oraz ponowne otwarcie bazy. Odzyskiwanie obejmuje zapisany stan. Nie odtwarza pamięci modelu ani niezapisanych plików edytora.
 
 ## 0.12.1 · Odczyt archiwum z SQLite
 
@@ -76,7 +90,7 @@ Testy można powtórzyć przez `node tests/migrate.mjs`, `node tests/writes.mjs`
 
 ## 0.10.0 · Czytelność i wydajność
 
-- Zamknięcie panelu zachowuje szkic w pamięci otwartej karty przeglądarki. Dotyczy m.in. zadania, pomysłu w edycji, dodatkowego promptu, decyzji, pomiaru i opisu playtestu. Ponowne otwarcie tego samego formularza przywraca tekst, jeśli wersja źródłowa jest nadal aktualna. Przeładowanie strony usuwa szkice paneli. Plik dołącz ponownie.
+- Zamknięcie panelu zachowuje szkic w pamięci otwartej karty przeglądarki. Dotyczy m.in. zadania, pomysłu w edycji, dodatkowego promptu, decyzji, pomiaru i opisu playtestu. Ponowne otwarcie tego samego formularza przywraca tekst, jeśli wersja źródłowa jest nadal aktualna. Od 0.13.0 szkice można również odzyskać po przeładowaniu strony. Plik dołącz ponownie.
 - Przy dodawaniu zadania domyślny obszar pochodzi z bieżącego filtra lub ostatnio zapisanego zadania. Podwójne zgłoszenie identycznego aktywnego zadania wskazuje numer istniejącej karty.
 - Agent wybierający dowolne zadanie omija konflikty plików. Zwolnienie czynnej rezerwacji wymaga aktualnej wersji karty. Odczyt MCP nadal zawiera pełną historię.
 - W widoku WWW zwinięte grupy Completed tworzą karty dopiero po rozwinięciu. Gdy stan się nie zmienił, serwer odpowiada HTTP 204. W 0.10.0 po zmianie pobierana była pełna tablica.
@@ -369,7 +383,7 @@ Agent MCP z rezerwacją może przesłać parę przez akcję `pair`. Dla zmian wi
 
 ### 9. Kolejka
 
-Zaznacz do 15 kart lub wybierz **Quick Wins → Uruchom serię**. Domyślnie działają dwa wątki, tylko przy niskim ryzyku, z zatrzymaniem kolejnych startów po trzech błędach. Każdy dostaje osobny worktree. Wyniki trafiają do Review, bez automatycznego scalenia. Wstrzymanie nie przerywa już rozpoczętych zadań. Na noc zostaw włączony jeden proces Board.cmd i komputer. Kolejka żyje w pamięci tego procesu.
+Zaznacz do 15 kart lub wybierz **Quick Wins → Uruchom serię**. Domyślnie działają dwa wątki, tylko przy niskim ryzyku, z zatrzymaniem kolejnych startów po trzech błędach. Każdy dostaje osobny worktree. Wyniki trafiają do Review, bez automatycznego scalenia. Wstrzymanie nie przerywa już rozpoczętych zadań. Na noc zostaw włączony jeden proces Board.cmd i komputer. Stan ostatniej serii zapisuje się w lokalnej bazie SQLite.
 
 <a href="docs/images/09-kolejka.png"><img src="docs/images/09-kolejka.png" width="500" alt="Wybór kart do kolejki z limitem dwóch wątków i trzech błędów"></a>
 

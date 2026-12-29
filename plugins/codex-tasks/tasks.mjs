@@ -68,7 +68,20 @@ function config(project) {
   return { cwd, valid, env };
 }
 const internal = Symbol();
+// Keep recovery checks proportional to active cards even on a large archive.
+db.exec(
+  "CREATE INDEX IF NOT EXISTS active_launches ON cards(project,id) WHERE status='In Progress'",
+);
 recover(db, store);
+// The browser server can survive the loss of a separate Codex process.
+if (process.argv.includes("--web"))
+  setInterval(() => {
+    try {
+      recover(db, store);
+    } catch (error) {
+      console.error(error.message);
+    }
+  }, 30000).unref();
 const journal = queueJournal(db, store);
 db.exec(
   "CREATE TABLE IF NOT EXISTS board_identity(singleton INTEGER PRIMARY KEY CHECK(singleton=1), namespace TEXT NOT NULL)",
@@ -290,6 +303,7 @@ async function start(a) {
     }
   }
   a.decisions = decisions(a.project);
+  if (a.op === "queueStatus") recover(db, store);
   if (["queueStart", "queueStop", "queueStatus"].includes(a.op))
     return queue(a, managedRun, launch, journal);
 
@@ -336,7 +350,7 @@ const html = readFileSync(new URL("./board.html", import.meta.url), "utf8")
   .replace("/*studio*/", () =>
     readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
   );
-const uri = "ui://codex-tasks/board-v121";
+const uri = "ui://codex-tasks/board-v130";
 const mimeType = "text/html;profile=mcp-app";
 const scheduleIdeas = makeIdeas(
   (project) => run({ project }),
@@ -1045,7 +1059,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.12.1" },
+        serverInfo: { name: "codex-tasks", version: "0.13.0" },
       };
     case "ping":
       return {};

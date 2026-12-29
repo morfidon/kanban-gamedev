@@ -111,6 +111,9 @@ try {
   const exit = once(child, "exit");
   child.kill("SIGKILL");
   await exit;
+  const peerQueue = await other.call({ op: "queueStatus" });
+  assert(!peerQueue.queue.active);
+  assert((await other.call()).tasks[0].interrupted);
   for (let i = 0; i < 2; i++) {
     const c = await client();
     const [first, second, third] = (await c.call()).tasks;
