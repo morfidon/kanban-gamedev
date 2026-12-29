@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright-core";
 const home = mkdtempSync(join(tmpdir(), "board-flow-"));
 const server = spawn(
@@ -100,8 +101,70 @@ try {
   await p.click("#focusMode");
   assert(await p.evaluate(() => !document.getAnimations().length));
   await p.click("#focusMode");
-  await p.setViewportSize({ width: 375, height: 800 });
-  assert(await p.evaluate(() => document.documentElement.scrollWidth <= 375));
+  // An unchanged web poll must be empty. An external SQLite commit must
+  // invalidate it, even if the same web process did not write the change.
+  const checkPoll = async (status) => {
+    const response = p.waitForResponse(
+      (r) => r.url() === url + "/api" && r.request().method() === "POST",
+    );
+    await refresh();
+    assert.equal((await response).status(), status);
+  };
+  await checkPoll(204);
+  const db = new DatabaseSync(join(home, "tasks.db"));
+  const old = JSON.parse(
+    db.prepare("SELECT data FROM boards WHERE project=?").get("Game").data,
+  );
+  old[0].history.at(-1).at = "2020-01-01T10:00:00.000Z";
+  db.prepare("UPDATE boards SET data=? WHERE project=?").run(
+    JSON.stringify(old),
+    "Game",
+  );
+  db.close();
+  await checkPoll(200);
+  await p.waitForSelector('article[data-id="1"]', { state: "detached" });
+  await p.click("main details summary");
+  await p.waitForSelector('article[data-id="1"]');
+  await p.click("[data-log]");
+  assert.match(await p.inputValue("#logText"), /Antena/);
+  await p.keyboard.press("Escape");
+  await p.click("#add");
+  await p.fill('[name="title"]', "Projekt mostu");
+  await p.fill('[name="details"]', "Szkic");
+  await p.keyboard.press("Escape");
+  await p.click("#add");
+  assert.equal(await p.inputValue('[name="details"]'), "Szkic");
+  await p.click("dialog button.primary");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  await p.click("#add");
+  assert.equal(await p.inputValue('[name="title"]'), "");
+  await p.keyboard.press("Escape");
+  await p.focus('article[data-id="2"]');
+  await p.keyboard.press("F2");
+  await p.waitForSelector("article input");
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("Control+k");
+  await p.press("#commandQuery", "ArrowDown");
+  await p.keyboard.press("ArrowDown");
+  assert(
+    await p.evaluate(
+      () =>
+        document.activeElement ===
+        document.querySelector("#results button:nth-child(2)"),
+    ),
+  );
+  await p.keyboard.press("Escape");
+  for (const width of [3440, 1280, 1024, 720, 375, 320]) {
+    await p.setViewportSize({ width, height: 800 });
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  console.log(
+    "PASS idle HTTP, external commit, collapsed history, drafts, keyboard and responsive layouts",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "PASS motion, card identity, editing, return recap, alerts, drag, undo, focus and reduced motion",
