@@ -111,9 +111,23 @@ for (const { project, data } of db
   const t = JSON.parse(data);
   if (t.cloudId && t.key) watch(project, t.id, t.key, t.cloudId);
 }
+// Cache discovery only. Launch always validates the live catalog and checkout.
+const discovery = new Map();
+function discover(name, read, ttl) {
+  const now = Date.now(),
+    entry = discovery.get(name);
+  if (entry && entry.until > now) return entry.result;
+  const result = Promise.resolve().then(read);
+  discovery.set(name, { until: now + ttl, result });
+  result.catch(() => {
+    if (discovery.get(name)?.result === result) discovery.delete(name);
+  });
+  return result;
+}
 async function start(a) {
   check(typeof a.project === "string" && a.project.trim(), "Podaj projekt");
-  if (a.op === "recent") return recent(db);
+  if (a.op === "recent") return discover("recent", () => recent(db), 10000);
+  if (["selectProject", "configure"].includes(a.op)) discovery.delete("recent");
   if (a.op === "selectProject") return { project: selectProject(db, a.cwd) };
   const cfg = config(a.project);
   if (a.op === "configure") {
@@ -145,8 +159,7 @@ async function start(a) {
   }
   if (a.op === "cloud") {
     const { project, id, version } = a;
-    const board = run({ project }),
-      t = board.tasks.find((x) => x.id === id);
+    const t = store.card(project, id);
     check(
       t &&
         !t.audit &&
@@ -172,7 +185,7 @@ async function start(a) {
         t.title,
         t.details,
         t.files,
-        board.decisions,
+        decisions(project),
         a.extra,
         "Pracuj tylko nad opisanym zadaniem. Zachowaj cudze zmiany. Nie scalaj gałęzi. Podaj zmienione pliki, wykonane testy, niezweryfikowane kryteria i kroki testu w grze.",
       ]
@@ -267,19 +280,34 @@ async function start(a) {
 
   let review = brief(a.reviewer);
   if (a.op === "start") {
-    const board = run({ project: a.project });
-    const t = board.tasks.find((t) => t.id === a.id);
+    const t = store.card(a.project, a.id);
     if (t?.audit)
       review =
         audit(directory(a.cwd), t.audit) +
         "\nKarty do porównania:\n" +
-        board.tasks
-          .slice(-150)
+        run({ project: a.project })
+          .tasks.slice(-150)
           .map((x) => [x.status, x.title].join(" · "))
           .join("\n");
   }
-  const result = await launch({ ...a, review }, run);
-  if (a.op === "models") result.reviewers = [...reviewers().keys()].sort();
+  let result;
+  if (a.op === "models") {
+    result = await discover(
+      "catalog",
+      async () => ({
+        ...(await launch({ ...a, review }, run)),
+        reviewers: [...reviewers().keys()].sort(),
+      }),
+      15000,
+    );
+  } else {
+    try {
+      result = await launch({ ...a, review }, run);
+    } catch (err) {
+      discovery.delete("catalog");
+      throw err;
+    }
+  }
 
   return { ...result, ...cfg, branch: cfg.env ? branchOf(cfg.cwd) : "" };
 }
@@ -397,7 +425,7 @@ function run(a = {}, webSince = null) {
       webSince >= 0 &&
       webSince <= cursor.rev;
     const tasks = action
-      ? store.candidates(project, action, id)
+      ? store.candidates(project, action, id, a.source)
       : store.list(project, delta ? webSince : -1);
     if (a.cwd && !action) remember(project, a.cwd);
     const indexed = new Map(action ? tasks.map((t) => [t.id, t]) : []);

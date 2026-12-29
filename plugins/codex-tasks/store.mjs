@@ -71,20 +71,20 @@ export function storage(db, path) {
     ).get(+affected, project);
     insert(project, t, rev, previousLength);
   }
-  function candidates(project, action, id) {
+  function candidates(project, action, id, source) {
     if (action === "claim" && id == null)
       return sql(
         "SELECT data FROM cards WHERE project=? AND status='To Do' ORDER BY priority,id",
       )
         .all(project)
         .map(decode);
-    if (action === "add")
+    if (action === "add" && !source)
       return sql(
-        "SELECT data FROM cards WHERE project=? AND status IN ('To Do','In Progress','Blocked','Review','Completed') ORDER BY id",
+        "SELECT data FROM cards WHERE project=? AND status IN ('To Do','In Progress','Blocked','Review') ORDER BY id",
       )
         .all(project)
         .map(decode);
-    if (action === "suggest" || action === "undo")
+    if (action === "add" || action === "suggest" || action === "undo")
       return sql("SELECT data FROM cards WHERE project=? ORDER BY id")
         .all(project)
         .map(decode);
