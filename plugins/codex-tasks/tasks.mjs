@@ -377,7 +377,8 @@ function run(a = {}) {
         ?.data || "[]",
     );
     if (a.cwd && !action) remember(project, a.cwd);
-    const find = (i) => tasks.find((t) => t.id === i);
+    const find = (i) =>
+      tasks[i - 1]?.id === i ? tasks[i - 1] : tasks.find((t) => t.id === i);
     let t = find(id),
       key;
     if (action) {
@@ -726,6 +727,9 @@ function run(a = {}) {
       .all()
       .map((r) => r.project);
     db.exec("COMMIT");
+    const active = tasks.filter(
+      (x) => x.status === "In Progress" && !x.isolated,
+    );
     if (action && t?.pendingAI) scheduleIdeas(project);
     return {
       project,
@@ -740,11 +744,11 @@ function run(a = {}) {
         .map(({ key, undo, ...rest }) => ({
           canUndo: !!undo,
           ...rest,
-          conflicts: rest.status === "To Do" ? conflicts(rest, tasks) : [],
+          conflicts: rest.status === "To Do" ? conflicts(rest, active) : [],
         })),
     };
   } catch (e) {
-    db.exec("ROLLBACK");
+    if (db.isTransaction) db.exec("ROLLBACK");
     throw e;
   }
 }
@@ -920,6 +924,20 @@ async function rpc({ method, params: p }) {
   }
 }
 if (process.argv.includes("--web")) {
+  // data_version tracks other connections. total_changes tracks this one.
+  // Sample before reading so a concurrent commit can only cause an extra read.
+  const instance = randomUUID();
+  const version = db.prepare("PRAGMA data_version");
+  const changes = db.prepare("SELECT total_changes() AS n");
+  function boardTag(project) {
+    return [
+      instance,
+      version.get().data_version,
+      changes.get().n,
+      +config(project).valid,
+      encodeURIComponent(project),
+    ].join(".");
+  }
   const target = process.argv[process.argv.indexOf("--web") + 1];
 
   const initial = target ? selectProject(db, target) : null;
@@ -955,6 +973,14 @@ if (process.argv.includes("--web")) {
       }
       res.setHeader("Content-Type", "application/json");
       const a = JSON.parse(body);
+      if (typeof a.project === "string" && Object.keys(a).length === 1) {
+        const tag = boardTag(a.project);
+        res.setHeader("X-Board-Version", tag);
+        if (req.headers["x-board-version"] === tag) {
+          res.writeHead(204);
+          return res.end();
+        }
+      }
       res.end(JSON.stringify(a.op ? await start(a) : run(a)));
     } catch (e) {
       res.writeHead(400);

@@ -910,11 +910,12 @@
     function send(method, params) {
       return new Promise((ok, no) => {
         const id = ++seq;
-        pending.set(id, { ok, no });
+
         parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
-        setTimeout(() => {
+        const timer = setTimeout(() => {
           if (pending.delete(id)) no(Error("Brak odpowiedzi MCP"));
         }, 70000);
+        pending.set(id, { ok, no, timer });
       });
     }
     onmessage = (e) => {
@@ -923,6 +924,7 @@
         r = pending.get(m?.id);
       if (r) {
         pending.delete(m.id);
+        clearTimeout(r.timer);
         m.error ? r.no(Error(m.error.message)) : r.ok(m.result);
       }
       if (
@@ -930,6 +932,10 @@
         m.params.structuredContent?.tasks
       ) {
         ++epoch;
+        if (m.params.structuredContent.selected != null) {
+          load();
+          return;
+        }
         project = m.params.structuredContent.project;
         draw(m.params.structuredContent);
       }
@@ -974,13 +980,36 @@
       $("#error").textContent = e.message;
       if (modal.open && $("#warning")) $("#warning").textContent = e.message;
     }
+    let cachedTag;
+    async function readBoard() {
+      if (embed) return { data: await api({}) };
+      const headers = { "Content-Type": "application/json" };
+      if (snapshot.project === project && cachedTag)
+        headers["X-Board-Version"] = cachedTag;
+      const r = await fetch("/api", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ project }),
+      });
+      if (!r.ok) throw Error(await r.text());
+      return {
+        data: r.status === 204 ? null : await r.json(),
+        tag: r.headers.get("X-Board-Version"),
+      };
+    }
     async function load() {
       const n = ++epoch;
       try {
-        const r = await api({});
+        const { data, tag } = await readBoard();
         if (n === epoch) {
           online(true);
-          draw(r);
+          if (!data && lastDay === new Date().toLocaleDateString("pl")) {
+            updateClocks();
+            summarize(snapshot.tasks);
+            return;
+          }
+          draw(data || snapshot);
+          cachedTag = tag;
         }
       } catch (e) {
         if (n === epoch) {
@@ -989,24 +1018,28 @@
         }
       }
     }
-    let previous = "";
+    let previous = "",
+      lastDay = "";
     function draw(r) {
       try {
         localStorage.setItem("kanban.lastBoard", r.project);
       } catch {}
       $("#error").textContent = "";
-      const state = JSON.stringify([
-        project,
-        new Date().toLocaleDateString("pl"),
-        r.cwd,
-        r.valid,
-        r.env,
-        r.benchmarks,
-        r.decisions,
-        r.tasks,
-        r.projects,
-      ]);
-      if (previous === state) {
+      lastDay = new Date().toLocaleDateString("pl");
+      const state = embed
+        ? JSON.stringify([
+            project,
+            new Date().toLocaleDateString("pl"),
+            r.cwd,
+            r.valid,
+            r.env,
+            r.benchmarks,
+            r.decisions,
+            r.tasks,
+            r.projects,
+          ])
+        : null;
+      if (embed && previous === state) {
         updateClocks();
         summarize(r.tasks);
         return;
