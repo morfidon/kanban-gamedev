@@ -1,0 +1,309 @@
+import { DatabaseSync } from "node:sqlite";
+import { createServer } from "node:http";
+import { readFileSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { randomUUID } from "node:crypto";
+
+const dir = process.env.TASK_HOME || join(homedir(), ".codex-tasks");
+mkdirSync(dir, { recursive: true });
+const db = new DatabaseSync(join(dir, "tasks.db"));
+db.exec(
+  "PRAGMA busy_timeout=8000; CREATE TABLE IF NOT EXISTS boards(project TEXT PRIMARY KEY, data TEXT NOT NULL)",
+);
+const html = readFileSync(new URL("./board.html", import.meta.url), "utf8");
+const uri = "ui://codex-tasks/board-v1";
+const mimeType = "text/html;profile=mcp-app";
+const actions = [
+  "add",
+  "claim",
+  "note",
+  "block",
+  "review",
+  "complete",
+  "reopen",
+  "approve",
+  "edit",
+  "link",
+];
+const names = ["To Do", "In Progress", "Blocked", "Review", "Completed"];
+function check(ok, msg) {
+  if (!ok) throw Error(msg);
+}
+function run(a = {}) {
+  const {
+    action,
+    project = "Game",
+    id,
+    priority = 2,
+    depends = [],
+    thread = "",
+    agent = "Codex",
+    note = "",
+    title = "",
+    area = "Gameplay",
+    details = "",
+    commit = "",
+  } = a;
+  check(typeof project === "string" && project.trim(), "Podaj projekt");
+  if (action) check(actions.includes(action), "Nieznana akcja");
+  for (const v of [agent, note, title, area, details, commit, thread])
+    check(typeof v === "string", "Oczekiwano tekstu");
+  check(
+    !thread || /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(thread),
+    "Wymagany UUID wątku",
+  );
+  db.exec(action ? "BEGIN IMMEDIATE" : "BEGIN");
+  try {
+    const tasks = JSON.parse(
+      db.prepare("SELECT data FROM boards WHERE project=?").get(project)
+        ?.data || "[]",
+    );
+    const find = (i) => tasks.find((t) => t.id === i);
+    let t = find(id),
+      key;
+    if (action) {
+      if (action === "add") {
+        check(
+          title.trim() && Array.isArray(depends) && depends.every(find),
+          "Podaj tytuł i istniejące zależności",
+        );
+        t = {
+          id: tasks.length + 1,
+          title,
+          area,
+          details,
+          priority,
+          depends,
+          status: names[0],
+          history: [],
+        };
+        tasks.push(t);
+      } else if (action === "claim" && id == null) {
+        t = tasks
+          .filter(
+            (x) =>
+              x.status === names[0] &&
+              (!a.area || x.area === area) &&
+              x.depends.every((i) => find(i).status === names[4]),
+          )
+          .sort((x, y) => x.priority - y.priority)[0];
+      }
+      check(t, "Brak dostępnego zadania");
+      if (a.version != null)
+        check(
+          t.history.length === a.version,
+          "Karta zmieniona. Odśwież widok.",
+        );
+      if (action === "claim") {
+        check(
+          t.status === names[0] &&
+            t.depends.every((i) => find(i).status === names[4]),
+          "Zajęte lub czeka na zależności",
+        );
+        check(
+          thread,
+          "Odczytaj CODEX_THREAD_ID w powłoce bieżącego wątku lub użyj ID rozmowy nadrzędnej",
+        );
+        key = t.key = randomUUID();
+        Object.assign(t, { agent, thread, status: names[1] });
+      }
+      if (["note", "block", "review", "complete"].includes(action)) {
+        check(
+          t.status === names[1] && a.key === t.key,
+          "Brak aktywnej rezerwacji",
+        );
+        check(note.trim(), "Dodaj opis wyniku lub przeszkody");
+        t.status = names[{ note: 1, block: 2, review: 3, complete: 4 }[action]];
+        if (action !== "note") delete t.key;
+      }
+      if (action === "approve") {
+        check(t.status === names[3], "Zadanie poza Review");
+        t.status = names[4];
+      }
+      if (action === "reopen") {
+        t.status = names[0];
+        delete t.key;
+        delete t.agent;
+        delete t.thread;
+      }
+      if (action === "link") {
+        check(thread, "Podaj ID rozmowy");
+        t.thread = thread;
+      }
+      if (action === "edit") {
+        check(title.trim(), "Brak tytułu");
+        Object.assign(t, { title, details, area, priority });
+      }
+      check(
+        Number.isInteger(t.priority) && t.priority >= 0 && t.priority <= 4,
+        "P0–P4",
+      );
+      t.history.push({
+        action,
+        at: new Date().toISOString(),
+        note,
+        commit,
+        thread: thread || t.thread,
+        agent,
+        status: t.status,
+      });
+      db.prepare("INSERT OR REPLACE INTO boards VALUES (?,?)").run(
+        project,
+        JSON.stringify(tasks),
+      );
+    }
+    const projects = db
+      .prepare("SELECT project FROM boards ORDER BY project")
+      .all()
+      .map((r) => r.project);
+    db.exec("COMMIT");
+    return {
+      project,
+      projects,
+      selected: t?.id,
+      key,
+      tasks: tasks
+        .filter((x) => !action || x === t)
+        .map(({ key, ...rest }) => rest),
+    };
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+const str = { type: "string" },
+  int = { type: "integer" };
+const tools = [
+  {
+    name: "board",
+    description:
+      "Show shared game tasks and thread history. Default Game.",
+    inputSchema: { type: "object", properties: { project: str } },
+    _meta: {
+      ui: { resourceUri: uri },
+      "openai/ui": { entrypoints: [{ type: "global" }] },
+    },
+  },
+  {
+    name: "task",
+    description:
+      "add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
+    inputSchema: {
+      type: "object",
+      required: ["action"],
+      properties: {
+        action: { enum: actions, type: "string" },
+        project: str,
+        id: int,
+        title: str,
+        area: str,
+        priority: int,
+        details: str,
+        depends: { type: "array", items: int },
+        thread: str,
+        agent: str,
+        note: str,
+        commit: str,
+        key: str,
+        version: int,
+      },
+    },
+  },
+];
+tools.push({
+  name: "list_tasks",
+  description: "Read board data without rendering another widget.",
+  inputSchema: tools[0].inputSchema,
+  annotations: { readOnlyHint: true },
+});
+function rpc({ method, params: p }) {
+  switch (method) {
+    case "initialize":
+      return {
+        protocolVersion: "2025-06-18",
+        capabilities: { resources: {}, tools: {} },
+        serverInfo: { name: "codex-tasks", version: "0.1.0" },
+      };
+    case "ping":
+      return {};
+    case "tools/list":
+      return { tools };
+    case "resources/list":
+      return { resources: [{ uri, name: "Codex Tasks", mimeType }] };
+    case "resources/templates/list":
+      return { resourceTemplates: [] };
+    case "resources/read":
+      check(p.uri === uri, "Unknown resource");
+      return { contents: [{ uri, mimeType, text: html }] };
+    case "tools/call":
+      try {
+        check(
+          tools.some((t) => t.name === p.name),
+          "Unknown tool",
+        );
+        const r = run(
+          p.name !== "task" ? { project: p.arguments?.project } : p.arguments,
+        );
+        return {
+          structuredContent: r,
+          content: [{ type: "text", text: JSON.stringify(r) }],
+        };
+      } catch (e) {
+        return { isError: true, content: [{ type: "text", text: e.message }] };
+      }
+    default:
+      throw Error("Method not found");
+  }
+}
+if (process.argv.includes("--web")) {
+  const host = "127.0.0.1:47631";
+  createServer(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      check(req.headers.host === host, "Host");
+      if (req.method === "GET" && req.url === "/") {
+        res.setHeader("Content-Type", "text/html;charset=utf-8");
+        return res.end(html);
+      }
+      check(
+        req.method === "POST" &&
+          req.url === "/api" &&
+          req.headers.origin === "http://" + host &&
+          req.headers["content-type"] === "application/json",
+        "Origin",
+      );
+      let body = "";
+      req.setEncoding("utf8");
+      for await (const part of req) {
+        body += part;
+        check(body.length < 100000, "Limit");
+      }
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(run(JSON.parse(body))));
+    } catch (e) {
+      res.writeHead(400);
+      res.end(e.message);
+    }
+  }).listen(47631, "127.0.0.1", () => console.log("http://" + host));
+} else {
+  for await (const line of createInterface({ input: process.stdin })) {
+    let m;
+    try {
+      m = JSON.parse(line);
+      if (m.id != null)
+        console.log(
+          JSON.stringify({ jsonrpc: "2.0", id: m.id, result: rpc(m) }),
+        );
+    } catch (e) {
+      console.log(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: m?.id ?? null,
+          error: { code: -32601, message: e.message },
+        }),
+      );
+    }
+  }
+}

@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="pl">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Codex Tasks</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1650px;
+      padding: clamp(12px, 3vw, 44px);
+      background: #10141b;
+      color: #edf2fa;
+      font: 15px/1.5 system-ui;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    b {
+      font-size: 19px;
+      letter-spacing: -0.7px;
+    }
+    b:before {
+      content: "◩";
+      color: #62ebbc;
+      margin-right: 10px;
+    }
+    nav {
+      margin: 28px 0 18px;
+    }
+    button,
+    input,
+    textarea,
+    select {
+      background: #1b222d;
+      color: inherit;
+      font: inherit;
+      border: 1px solid #354050;
+      border-radius: 9px;
+      padding: 9px 13px;
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    article:hover {
+      border-color: #67dbb6;
+    }
+    button.primary {
+      background: #75edbe;
+      color: #0f3026;
+      font-weight: 650;
+    }
+    nav input {
+      flex: 1;
+      min-width: 120px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+      gap: 16px;
+    }
+    section {
+      background: #161b24;
+      border-radius: 15px;
+      padding: 14px;
+      min-height: 180px;
+    }
+    h3 {
+      margin: 2px 0 16px;
+      font-size: 15px;
+    }
+    h3:before {
+      content: "●";
+      color: var(--tone);
+      margin-right: 9px;
+    }
+    small,
+    aside,
+    time {
+      color: #a7b6c8;
+      font-size: 13px;
+    }
+    article,
+    dialog {
+      background: #202834;
+      border: 1px solid #313d4e;
+      border-radius: 12px;
+      color: inherit;
+      padding: 16px;
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+    article {
+      cursor: pointer;
+    }
+    strong {
+      display: block;
+      margin: 10px 0;
+    }
+    em {
+      font: 600 12px system-ui;
+      color: #b8d3ff;
+      background: #2c405b;
+      border-radius: 5px;
+      padding: 3px 6px;
+      margin-right: 8px;
+    }
+    a {
+      color: #76eac0;
+      text-decoration: none;
+      display: inline-block;
+      margin-top: 8px;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    dialog {
+      margin: auto;
+      width: min(560px, 96%);
+      max-height: 92vh;
+      padding: 24px;
+    }
+    dialog::backdrop {
+      background: #050910bb;
+    }
+    label {
+      display: block;
+      margin-bottom: 12px;
+    }
+    label > * {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+    }
+    p {
+      white-space: pre-wrap;
+    }
+    hr {
+      border: 0;
+      border-bottom: 1px solid #394658;
+      margin: 18px 0;
+    }
+    #error {
+      color: #ffb59a;
+    }
+    #stats {
+      margin-left: auto;
+    }
+    h2 {
+      margin-top: 0;
+    }
+    summary {
+      cursor: pointer;
+    }
+  </style>
+  <header>
+    <b>Codex Tasks</b
+    ><select aria-label="Projekt" id="projects"></select
+    ><button id="newProject">+ Projekt</button><small id="stats"></small>
+  </header>
+  <nav>
+    <input
+      id="query"
+      placeholder="Szukaj zadania, agenta lub commita…"
+    /><select aria-label="Obszar" id="areas"></select
+    ><button id="refresh">Odśwież</button
+    ><button class="primary" id="add">＋ Zadanie</button>
+  </nav>
+  <p id="error" role="alert"></p>
+  <main></main>
+  <dialog></dialog>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      modal = $("dialog"),
+      embed = parent !== window;
+    let project = "Game",
+      tasks = [],
+      seq = 0,
+      pending = new Map(),
+      epoch = 0;
+    const esc = (v) =>
+      String(v ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    function send(method, params) {
+      return new Promise((ok, no) => {
+        const id = ++seq;
+        pending.set(id, { ok, no });
+        parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+        setTimeout(() => {
+          if (pending.delete(id)) no(Error("Brak odpowiedzi MCP"));
+        }, 12000);
+      });
+    }
+    onmessage = (e) => {
+      if (e.source !== parent || !embed) return;
+      const m = e.data,
+        r = pending.get(m?.id);
+      if (r) {
+        pending.delete(m.id);
+        m.error ? r.no(Error(m.error.message)) : r.ok(m.result);
+      }
+      if (
+        m?.method === "ui/notifications/tool-result" &&
+        m.params.structuredContent?.tasks
+      ) {
+        project = m.params.structuredContent.project;
+        draw(m.params.structuredContent);
+      }
+    };
+    async function api(a) {
+      const args = { project, ...a };
+      if (embed) {
+        const r = await send("tools/call", {
+          name: a.action ? "task" : "list_tasks",
+          arguments: args,
+        });
+        if (r.isError) throw Error(r.content[0].text);
+        return r.structuredContent;
+      }
+      const r = await fetch("/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      });
+      if (!r.ok) throw Error(await r.text());
+      return r.json();
+    }
+    function fail(e) {
+      $("#error").textContent = e.message;
+      if (modal.open) $("#warning").textContent = e.message;
+    }
+    async function load() {
+      const n = ++epoch;
+      try {
+        const r = await api({});
+        if (n === epoch) draw(r);
+      } catch (e) {
+        fail(e);
+      }
+    }
+    function draw(r) {
+      $("#error").textContent = "";
+      tasks = r.tasks;
+      $("#projects").innerHTML = [...new Set([project, ...r.projects])]
+        .map((x) => "<option>" + esc(x) + "</option>")
+        .join("");
+      const area = $("#areas").value;
+      $("#areas").innerHTML =
+        '<option value="">Wszystkie obszary</option>' +
+        [...new Set(tasks.map((t) => t.area))]
+          .map((x) => "<option>" + esc(x) + "</option>")
+          .join("");
+      $("#areas").value = tasks.some((t) => t.area === area) ? area : "";
+      $("#stats").textContent =
+        tasks.filter((t) => t.status === "Completed").length +
+        " z " +
+        tasks.length +
+        " ukończonych";
+      render();
+    }
+    function link(id) {
+      return id
+        ? '<a href="codex://threads/' + esc(id) + '">Otwórz wątek ↗</a>'
+        : "";
+    }
+    function render() {
+      const list = tasks.filter(
+        (t) =>
+          (!$("#areas").value || t.area === $("#areas").value) &&
+          JSON.stringify(t)
+            .toLowerCase()
+            .includes($("#query").value.toLowerCase()),
+      );
+      $("main").innerHTML = [
+        "To Do",
+        "In Progress",
+        "Blocked",
+        "Review",
+        "Completed",
+      ]
+        .map((s, i) => {
+          const items = list
+            .filter((t) => t.status === s)
+            .sort((a, b) =>
+              i === 4
+                ? b.history.at(-1).at.localeCompare(a.history.at(-1).at)
+                : a.priority - b.priority,
+            );
+          if (!items.length && [2, 3].includes(i)) return "";
+          return (
+            '<section style="--tone:' +
+            ["#a8b5c8", "#71b9ff", "#ff997c", "#ffcc75", "#73e4bd"][i] +
+            '"><h3>' +
+            s +
+            "　<small>" +
+            items.length +
+            "</small></h3>" +
+            (items
+              .map((t) => {
+                const wait = t.depends.filter(
+                  (id) => tasks.find((x) => x.id === id).status !== "Completed",
+                );
+                return (
+                  '<article tabindex="0" data-id="' +
+                  t.id +
+                  '"><small><em>P' +
+                  t.priority +
+                  "</em>" +
+                  esc(t.area) +
+                  " · #" +
+                  t.id +
+                  "</small><strong>" +
+                  esc(t.title) +
+                  "</strong><aside>" +
+                  esc(t.agent || "") +
+                  (wait.length ? " Czeka na #" + wait.join(", #") : "") +
+                  "</aside>" +
+                  link(t.thread) +
+                  "</article>"
+                );
+              })
+              .join("") || "<small>Brak zadań</small>") +
+            "</section>"
+          );
+        })
+        .join("");
+    }
+    function show(t) {
+      const edit = !t || t.status === "To Do";
+      modal.innerHTML =
+        "<h2>" +
+        esc(t ? "#" + t.id + " · " + t.title : "Nowe zadanie") +
+        "</h2><form>" +
+        (edit
+          ? '<label>Tytuł<input required name="title" value="' +
+            esc(t?.title) +
+            '"></label><label>Obszar<input required name="area" value="' +
+            esc(t?.area || "Gameplay") +
+            '"></label><label>Priorytet (0–4)<input type="number" name="priority" min="0" max="4" required value="' +
+            (t?.priority ?? 2) +
+            '"></label><label>Opis i warunki ukończenia<textarea rows="4" name="details">' +
+            esc(t?.details) +
+            "</textarea></label>" +
+            (t
+              ? ""
+              : '<label>Zależności · numery po przecinku<input name="deps" placeholder="1, 3"></label>')
+          : "<p>" + esc(t.details) + "</p>") +
+        '<footer><button type="button" id="close">Zamknij</button>' +
+        (edit
+          ? '<button class="primary">Zapisz</button>'
+          : '<button type="button" id="back">Wróć do To Do</button>') +
+        (t?.status === "Review"
+          ? '<button type="button" id="ok" class="primary">Akceptuj</button>'
+          : "") +
+        '</footer><p id="warning" role="alert"></p></form>' +
+        (t
+          ? "<hr><h3>Historia</h3>" +
+            t.history
+              .slice()
+              .reverse()
+              .map(
+                (h) =>
+                  "<time>" +
+                  new Date(h.at).toLocaleString("pl") +
+                  " · " +
+                  esc(h.agent) +
+                  "</time><br>" +
+                  esc(h.status) +
+                  "<p>" +
+                  esc(h.note) +
+                  " " +
+                  esc(h.commit) +
+                  "</p>" +
+                  link(h.thread) +
+                  "<hr>",
+              )
+              .join("")
+          : "");
+      modal.showModal();
+      async function save(action, fields = {}) {
+        try {
+          await api({
+            action,
+            id: t?.id,
+            version: t?.history.length,
+            agent: "Ty",
+            ...fields,
+          });
+          modal.close();
+          await load();
+        } catch (e) {
+          fail(e);
+        }
+      }
+      $("#close").onclick = () => modal.close();
+      if ($("#back"))
+        $("#back").onclick = () => {
+          if (confirm("Anulować rezerwację i przywrócić kartę?"))
+            save("reopen");
+        };
+      if ($("#ok")) $("#ok").onclick = () => save("approve");
+      $("form").onsubmit = (e) => {
+        e.preventDefault();
+        if (!edit) return;
+        const f = Object.fromEntries(new FormData(e.target));
+        f.priority = Number(f.priority);
+        if (!t)
+          f.depends = f.deps
+            .split(",")
+            .filter((x) => x.trim())
+            .map(Number);
+        delete f.deps;
+        save(t ? "edit" : "add", f);
+      };
+    }
+    $("main").onclick = (e) => {
+      if (e.target.closest("a")) return;
+      const el = e.target.closest("article");
+      if (el) show(tasks.find((t) => t.id === +el.dataset.id));
+    };
+    $("main").onkeydown = (e) => {
+      if (e.key === "Enter" && e.target.matches("article")) e.target.click();
+    };
+    $("#projects").onchange = (e) => {
+      project = e.target.value;
+      load();
+    };
+    $("#newProject").onclick = () => {
+      const p = prompt("Nazwa projektu")?.trim();
+      if (p) {
+        project = p;
+        load();
+      }
+    };
+    $("#areas").onchange = $("#query").oninput = render;
+    $("#refresh").onclick = load;
+    $("#add").onclick = () => show();
+    async function start() {
+      if (embed) {
+        await send("ui/initialize", {
+          protocolVersion: "2026-01-26",
+          appInfo: { name: "Codex Tasks", version: "0.1.0" },
+          appCapabilities: {},
+        });
+        parent.postMessage(
+          {
+            jsonrpc: "2.0",
+            method: "ui/notifications/initialized",
+            params: {},
+          },
+          "*",
+        );
+      }
+      await load();
+      setInterval(
+        () => {
+          if (!modal.open && !document.hidden) load();
+        },
+        embed ? 15000 : 3000,
+      );
+    }
+    start().catch(fail);
+  </script>
+</html>

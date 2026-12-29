@@ -1,0 +1,1 @@
+{"name":"codex-tasks","version":"0.1.0","description":"Game development board with Codex threads","skills":"./skills/","mcpServers":"./.mcp.json","interface":{"displayName":"Codex Tasks","shortDescription":"Plan game work and reopen the conversation behind each change."}}
