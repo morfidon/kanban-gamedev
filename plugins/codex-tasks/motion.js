@@ -57,6 +57,8 @@ function nodeKey(el) {
   return el.tagName + ":" + (d.id ?? d.i ?? d.group ?? d.lane ?? d.area ?? "");
 }
 function patchList(root, markup) {
+  if (root.lastMarkup === markup && !root.querySelector("input")) return;
+  root.lastMarkup = markup;
   const template = document.createElement("template");
   template.innerHTML = markup;
   const cards = new Map(
@@ -287,6 +289,9 @@ function pauseBoard() {
     away = {
       project,
       rows: new Map(snapshot.tasks.map((t) => [t.id, t.history.length])),
+      conflicts: new Map(
+        snapshot.tasks.map((t) => [t.id, JSON.stringify(t.conflicts)]),
+      ),
     };
   document.body.classList.add("paused");
   for (const a of document.getAnimations())
@@ -305,17 +310,28 @@ function summarize(rows) {
   if (!away || document.hidden || document.body.classList.contains("paused"))
     return;
   const before = away;
+  $("#recap").hidden = true;
   away = null;
   if (before.project !== project) return;
   const changed = rows.filter(
     (t) =>
-      t.history.length !== (before.rows.get(t.id) || 0) &&
+      (t.history.length !== (before.rows.get(t.id) || 0) ||
+        JSON.stringify(t.conflicts) !== before.conflicts.get(t.id)) &&
       !["Idea", "ArchivedIdea", "Rejected"].includes(t.status),
   );
   if (!changed.length) return;
   const count = (fn) => changed.filter(fn).length;
   const entries = [
-    ["✓ Ukończone", count((t) => t.status === "Completed")],
+    [
+      "✓ Ukończone",
+      count(
+        (t) =>
+          t.status === "Completed" &&
+          t.history
+            .slice(before.rows.get(t.id) || 0)
+            .some((h) => ["complete", "approve"].includes(h.action)),
+      ),
+    ],
     [
       "▶ Rozpoczęte",
       count(

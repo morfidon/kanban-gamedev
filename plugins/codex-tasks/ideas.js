@@ -132,11 +132,7 @@ function paintIdeas() {
 async function ideaAct(t, action, data = {}, detail = false) {
   try {
     const name = project;
-    if (data.source)
-      mergePreview(
-        t,
-        ideaList().find((x) => x.id === data.source),
-      );
+    const originPanel = $("#ideaDetail");
     const result = await api({
       action,
       project: name,
@@ -155,8 +151,17 @@ async function ideaAct(t, action, data = {}, detail = false) {
       archive = false;
     }
     await load();
-    if (detail) {
+    if (
+      detail &&
+      project === name &&
+      (!originPanel || (modal.open && openIdeaId === t.id))
+    ) {
       ideaDetail(ideaList().find((x) => x.id === t.id) || result.tasks[0]);
+      if (data.source)
+        mergePreview(
+          t,
+          ideaList().find((x) => x.id === data.source),
+        );
       if (action === "starIdea")
         play(
           $('[data-choice="starIdea"]'),
