@@ -2063,7 +2063,7 @@
         const text = [
           group.closest("details").querySelector("summary").textContent,
           ...[...rows].map((el) => {
-            const t = tasks.find((t) => t.id === +el.dataset.id);
+            const t = tasks[taskPositions.get(+el.dataset.id)];
             return "- " + t.title + " (#" + t.id + ")";
           }),
         ].join("\n");
@@ -2087,13 +2087,13 @@
         if (e.detail === 2) return renameTask(el);
         el.timer = setTimeout(() => {
           if (el.isConnected && !modal.open)
-            show(tasks.find((t) => t.id === +el.dataset.id));
+            show(tasks[taskPositions.get(+el.dataset.id)]);
         }, 275);
         return;
       }
       if (el)
         (e.target.closest(".launch") ? startCard : show)(
-          tasks.find((t) => t.id === +el.dataset.id),
+          tasks[taskPositions.get(+el.dataset.id)],
         );
     };
     $("main").onkeydown = (e) => {
@@ -2233,7 +2233,7 @@
       if (embed) {
         await send("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "Codex Tasks", version: "0.11.0" },
+          appInfo: { name: "Codex Tasks", version: "0.12.0" },
           appCapabilities: {},
         });
         parent.postMessage(
@@ -2647,7 +2647,7 @@
       }
     }
     function renameTask(el) {
-      const t = tasks.find((t) => t.id === +el.dataset.id);
+      const t = tasks[taskPositions.get(+el.dataset.id)];
       if (t?.status !== "To Do") return;
       const input = document.createElement("input");
       input.value = t.title;

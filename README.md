@@ -1,10 +1,44 @@
-# Kanban GameDev · 0.11.0
+# Kanban GameDev · 0.12.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
 [**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Pomysły](#pomysły-i-burza-mózgów) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
+
+## 0.12.0 · Wyszukiwanie i praca wielu agentów
+
+- **Board.cmd** pobiera skrót historii ukończonej karty przy otwarciu tablicy bez filtra. Pełną historię pobiera po otwarciu karty. Serwer nadal odczytuje zdarzenia z SQLite. MCP zachowuje pełne dane.
+- Pierwsze wyszukiwanie obejmuje też dawne notatki. Przy ponad 2000 zadaniach i odroczonych historiach Web Worker pobiera zdarzenia i buduje indeks archiwum. Po dopisaniu znaku przeszukuje poprzednie wyniki. Zmiany kart uwzględnia lokalny indeks. Zmiana projektu lub minuta bez zapytania zwalnia worker. Bez obsługi workerów wyszukiwanie działa w głównym wątku.
+- Przy ponad 250 wynikach w Completed dalsze grupy wypełniają się podczas przewijania i nawigacji klawiaturą. Niezmienione karty pomijają aktualizację potomnych elementów DOM. Pamięć ustawień i stanów rozwinięcia grup ma limit po 512 wpisów.
+- Tablica łączy powiadomienia o zmianach przed odświeżeniem klatki. Podczas przeciągania czeka na zakończenie ruchu. Ukryta karta przeglądarki bez powiadomień dźwiękowych rozłącza SSE i wznawia synchronizację po powrocie.
+
+### Test obciążeniowy
+
+Syntetyczna tablica z 50 000 kart i 100 000 zdarzeń, Linux i Chromium. W dwóch uruchomieniach mediany serii 20 równoległych zapisów HTTP wyniosły 28 i 82 ms. To symulacja pracy agentów. Test nie uruchamia 20 modeli.
+
+| Pomiar przy 50 000 kart | Bez workera | Z workerem |
+|---|---:|---:|
+| Najdłuższy odstęp między wywołaniami timera 16 ms | 395 ms | 134 ms |
+| Mediana filtrowania z pięciu zapytań | 121 ms | 57 ms |
+| Pierwsze zapytanie z budową indeksu | 744 ms | 789 ms |
+
+Każda kolumna pochodzi z jednego przebiegu. Na 11 500 kart mediany w kolejnych próbach z workerem wynosiły od 38 do 104 ms. Wynik poniżej 41 ms pozostaje celem. Przy 9600 przyspieszonych odświeżeniach z przełączaniem projektów na 50 000 kart liczba elementów DOM utrzymała się na poziomie 3893. Sterta JS po wymuszonym odśmiecaniu wzrosła z 26,75 do 27,31 MB. Pomiar obejmuje główny kontekst strony.
+
+<details>
+<summary>Jak odtworzyć testy i sprawdzić limity</summary>
+
+Zamknij Board.cmd. Polecenia dla Bash wymagają Node.js 24, playwright-core i Chromium. Testy tworzą tymczasowe bazy.
+
+```bash
+node tests/flow.mjs
+BUDGET=1 STRESS=1 node tests/writes.mjs
+BUDGET=1 LIVE=1 STRESS=1 SOAK=quick node tests/scale.mjs
+```
+
+Bez STRESS test używa 11 500 kart. SOAK=quick wykonuje 96 odświeżeń, SOAK=fast wykonuje 9600 przyspieszonych, a SOAK=8h rozkłada je na osiem godzin. BUDGET=1 sprawdza m.in. rozmiar odpowiedzi poniżej 64 KiB, serię zapisów poniżej 1500 ms i medianę wyszukiwania poniżej 150 ms lub 300 ms dla większej tablicy. To progi alarmowe dla różnych środowisk testowych.
+
+</details>
 
 ## 0.11.0 · Aktualizacje dużych tablic
 
