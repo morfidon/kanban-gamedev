@@ -175,7 +175,7 @@ async function start(a) {
         t.files,
         board.decisions,
         a.extra,
-        "Zweryfikuj wynik. Nie scalaj zmian.",
+        "Pracuj tylko nad opisanym zadaniem. Zachowaj cudze zmiany. Nie scalaj gałęzi. Podaj zmienione pliki, wykonane testy, niezweryfikowane kryteria i kroki testu w grze.",
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -500,13 +500,16 @@ function run(a = {}) {
         if (a.image) t.photo = attach(db, project, a.image);
         tasks.push(t);
       } else if (action === "claim" && id == null) {
+        const active = tasks.filter(
+          (x) => x.status === "In Progress" && !x.isolated,
+        );
         t = tasks
           .filter(
             (x) =>
               x.status === names[0] &&
               (!a.area || x.area === area) &&
               x.depends.every((i) => find(i)?.status === names[4]) &&
-              (a.isolated || a.override || !conflicts(x, tasks).length),
+              (a.isolated || a.override || !conflicts(x, active).length),
           )
           .sort((x, y) => x.priority - y.priority)[0];
       }
@@ -856,7 +859,7 @@ const tools = [
   {
     name: "task",
     description:
-      "idea stores a loose thought outside To Do. Supply area or omit for automatic classification. expandIdea creates 3 variants. promote only at user request (optional variant 0-2). measure records actual scenario, optional id/commit, fps, low (1%), ram (MB), draw calls. suggest to Inbox with details containing evidence and steps, risk/impact low|medium|high, confidence 0-100 and difficulty 1-10. Only accept or reject at user request. add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
+      "idea stores a loose thought outside To Do. Supply area or omit for automatic classification. expandIdea creates 3 variants. promote only at user request (optional variant 0-2). measure records actual scenario, optional id/commit, fps, low (1%), ram (MB), draw calls. suggest to Inbox with details containing evidence and steps, risk/impact low|medium|high, confidence 0-100 and difficulty 1-10. Only accept or reject at user request. add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. Pass version equal to the current history length for edits and reopening (required for active reservations). edit replaces title, details, area, priority.",
     inputSchema: {
       type: "object",
       required: ["action"],

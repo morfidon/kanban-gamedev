@@ -167,6 +167,44 @@ try {
   console.log(
     "PASS ideas, claim isolation, stale revisions, archive, promotion, classification",
   );
+  const ten = Array.from({ length: 10 }, client);
+  const shared = { project: "Parallel", action: "add", title: "Transport" };
+  const created = await Promise.all(ten.map((f) => f(shared)));
+  assert.equal(created.filter((x) => !x.isError).length, 1);
+  for (let n = 1; n < 10; n++) await a({ ...shared, title: "Huta " + n });
+  const assigned = await Promise.all(
+    ten.map((f) =>
+      f({ project: shared.project, action: "claim", thread: randomUUID() }),
+    ),
+  );
+  assert.deepEqual(
+    new Set(assigned.map((x) => x.selected)),
+    new Set(Array.from({ length: 10 }, (_, i) => i + 1)),
+  );
+  const { selected: cardId, key: reservation } = assigned[0];
+  const card = { project: shared.project, id: cardId };
+  assert.equal((await a({ ...card, action: "reopen" })).isError, true);
+  assert.equal((await a({ ...card, action: "link", thread })).isError, true);
+  const repeated = { ...card, key: reservation, action: "note", note: "Test" };
+  await a(repeated);
+  const next = await a(repeated);
+  assert.equal(next.tasks[0].history.length, 3);
+  assert.equal(
+    (await b({ ...card, action: "reopen", version: 2 })).isError,
+    true,
+  );
+  assert.equal(
+    (await b({ ...card, action: "reopen", version: 3 })).tasks[0].status,
+    "To Do",
+  );
+  assert.equal((await a(repeated)).isError, true);
+  assert.equal(
+    (await a({ ...shared, title: "Huta", depends: [1, 1] })).isError,
+    true,
+  );
+  console.log(
+    "PASS ten independent MCP writers, duplicate prevention, stale claims and note retries",
+  );
   const board = (await a({}, "tools/list")).tools[0];
   assert.equal(board._meta["openai/ui"].entrypoints[0].type, "global");
   assert.match(
