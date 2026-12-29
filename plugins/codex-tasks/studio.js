@@ -197,6 +197,15 @@ addPanel("Quick Wins", () => {
       )
       .join("") || "Brak gotowych kart o niskim ryzyku i pewności ≥ 85%.",
   );
+  if (list.length)
+    modal
+      .querySelector("header")
+      .after(
+        Object.assign(document.createElement("button"), {
+          textContent: "Uruchom serię",
+          onclick: () => batch(list.slice(0, 15)),
+        }),
+      );
   for (const b of modal.querySelectorAll("[data-win]"))
     b.onclick = () => {
       modal.close();
@@ -233,3 +242,83 @@ function comparison(t) {
       (top.style.clipPath = "inset(0 " + (100 - e.target.value) + "% 0 0)");
   }
 }
+async function batch(wins) {
+  panel("Kolejka", '<div id="jobs">Ładowanie…</div>');
+  const target = $("#jobs");
+  async function status() {
+    const { queue: q } = await api({ op: "queueStatus" });
+    if (!target.isConnected) return;
+    if (q && (q.active || !wins)) {
+      target.innerHTML =
+        q.jobs
+          .map((j) => "<p>#" + j.id + " · " + esc(j.state) + "</p>")
+          .join("") +
+        (q.active
+          ? '<button id="stopQueue">Wstrzymaj kolejne</button>'
+          : '<button id="resetQueue">Nowa seria</button>');
+      if (q.active) {
+        $("#stopQueue").onclick = () => api({ op: "queueStop" }).catch(fail);
+        setTimeout(() => {
+          if (target.isConnected) status().catch(fail);
+        }, 2500);
+      } else $("#resetQueue").onclick = () => batch([]).catch(fail);
+      return;
+    }
+    const { models, cwd } = await api({ op: "models" });
+    if (!target.isConnected) return;
+    const list = wins?.length ? wins : tasks.filter(ready);
+    target.innerHTML = `<form><label>Folder<input required name="cwd" value="${esc(cwd)}"></label>
+ <label>Model<select name="model">${models.map((m) => '<option value="' + esc(m.id) + '" ' + (m.default ? "selected" : "") + ">" + esc(m.label) + "</option>").join("")}</select></label>
+ <div class="pair"><label>Równocześnie<select name="parallel"><option>2</option><option>1</option></select></label><label>Stop po błędach<input required name="limit" type="number" value="3" min="1" max="15"></label></div>
+ <label class="flag"><input type="checkbox" checked id="lowOnly">Tylko niskie ryzyko</label>
+ <div id="batchCards"></div><p><small>Do 15 kart · osobne worktree · bez scalania · wynik do Review</small></p><button class="primary">Uruchom serię</button></form>`;
+    function choices() {
+      $("#batchCards").innerHTML =
+        list
+          .filter((t) => !$("#lowOnly").checked || t.risk === "low")
+          .map(
+            (t) =>
+              '<label class="flag"><input name="ids" type="checkbox" ' +
+              (wins?.length ? "checked" : "") +
+              ' value="' +
+              t.id +
+              '">#' +
+              t.id +
+              " " +
+              esc(t.title) +
+              "</label>",
+          )
+          .join("") || "<small>Brak gotowych kart w filtrze.</small>";
+    }
+    choices();
+    $("#lowOnly").onchange = choices;
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const jobs = form
+        .getAll("ids")
+        .map((id) => ({
+          id: +id,
+          version: list.find((t) => t.id === +id).history.length,
+        }));
+      if (!jobs.length || jobs.length > 15)
+        return fail(Error("Wybierz 1–15 zadań."));
+      try {
+        await api({
+          op: "queueStart",
+          jobs,
+          cwd: form.get("cwd"),
+          model: form.get("model"),
+          parallel: +form.get("parallel"),
+          limit: +form.get("limit"),
+          lowOnly: $("#lowOnly").checked,
+        });
+        await batch();
+      } catch (e) {
+        fail(e);
+      }
+    };
+  }
+  await status();
+}
+addPanel("Kolejka", () => batch());

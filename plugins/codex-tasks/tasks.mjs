@@ -1,3 +1,4 @@
+import { queue } from "./queue.mjs";
 import { conflicts, questions } from "./checks.mjs";
 import { attach, revision } from "./media.mjs";
 import { directory } from "./project.mjs";
@@ -88,6 +89,8 @@ async function start(a) {
     }
   }
   a.decisions = decisions(a.project);
+  if (["queueStart", "queueStop", "queueStatus"].includes(a.op))
+    return queue(a, run, launch);
 
   const result = await launch({ ...a, review: brief(a.reviewer) }, run);
   if (a.op === "models") result.reviewers = [...reviewers().keys()].sort();
@@ -411,7 +414,16 @@ const launcher = {
     properties: {
       op: {
         type: "string",
-        enum: ["models", "playtest", "photo", "decisions", "start"],
+        enum: [
+          "models",
+          "queueStart",
+          "queueStop",
+          "queueStatus",
+          "playtest",
+          "photo",
+          "decisions",
+          "start",
+        ],
       },
       project: str,
       id: int,
@@ -427,6 +439,10 @@ const launcher = {
       previous: str,
       reviewer: str,
       extra: str,
+      jobs: { type: "array", items: { type: "object" } },
+      parallel: int,
+      limit: int,
+      lowOnly: { type: "boolean" },
       override: { type: "boolean" },
       worktree: { type: "boolean" },
       persistent: { type: "boolean" },

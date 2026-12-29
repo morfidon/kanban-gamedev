@@ -114,7 +114,7 @@ async function catalog(c) {
   if (!models.length) throw Error("Brak modeli. Sprawdź codex login status.");
   return models;
 }
-export async function launch(a, run, open = connect) {
+export async function launch(a, run, open = connect, onEnd = () => {}) {
   const c = open();
   let workspace;
   let claim,
@@ -123,6 +123,8 @@ export async function launch(a, run, open = connect) {
   function end(action, note) {
     if (ended) return;
     ended = true;
+    if (a.batch && action === "complete") action = "review";
+
     try {
       if (claim) {
         run({ ...claim, action, note });
@@ -162,6 +164,7 @@ export async function launch(a, run, open = connect) {
     } catch (e) {
       console.error(e.message);
     }
+    onEnd(action);
     c.close();
   }
   try {
