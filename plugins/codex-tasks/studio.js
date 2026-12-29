@@ -9,6 +9,7 @@ function studioDraw(r) {
 function addPanel(name, open) {
   const button = document.createElement("button");
   button.textContent = name;
+  button.dataset.name = name;
   button.onclick = () => Promise.resolve().then(open).catch(fail);
   $("#panels").append(button);
 }
@@ -399,7 +400,7 @@ addPanel("Funkcje", () => {
         chip.remove();
         render();
       };
-      $("#panels").append(chip);
+      $("nav").append(chip);
       render();
     };
 });

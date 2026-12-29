@@ -420,6 +420,85 @@
     #ideas [hidden] {
       display: none;
     }
+
+    #panels {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 180px;
+      padding: 18px 10px;
+      background: #141a23;
+      border-right: 1px solid #293546;
+      overflow: auto;
+      gap: 4px;
+    }
+    #panels button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      background: transparent;
+      border-color: transparent;
+      padding: 9px 6px;
+      font-size: 14px;
+    }
+    #panels button:before {
+      content: attr(data-icon);
+      font: 18px system-ui;
+      min-width: 24px;
+      text-align: center;
+      color: #99b2cd;
+    }
+    #panels button:hover,
+    #panels button.current {
+      background: #213638;
+      color: #80ebc5;
+    }
+    #panels small {
+      margin: 16px 8px 4px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-size: 10px;
+    }
+    body {
+      padding-left: 210px;
+    }
+    .slim #panels {
+      width: 60px;
+    }
+    .slim #panels small {
+      display: none;
+    }
+    .slim #panels button {
+      font-size: 0;
+      gap: 0;
+    }
+    body.slim {
+      padding-left: 80px;
+    }
+    @media (max-width: 900px) {
+      body,
+      body.slim {
+        padding: 12px;
+      }
+      #panels,
+      .slim #panels {
+        position: static;
+        width: 100%;
+        flex-direction: row;
+        padding: 4px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+      }
+      #panels small {
+        display: none;
+      }
+      #panels button {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -445,7 +524,7 @@
     </button>
   </nav>
   <p id="error" role="alert"></p>
-  <header id="panels" style="margin-bottom: 16px; gap: 6px"></header>
+  <div id="panels" role="navigation" aria-label="Menu"></div>
   <details id="ideas" open>
     <summary>Pomysły <small id="ideasCount">0</small></summary>
     <form id="captureIdea">
@@ -567,9 +646,10 @@
       tasks = r.tasks.filter(
         (t) => !["Idea", "ArchivedIdea"].includes(t.status),
       );
-      $("#panels button").textContent =
+      $('[data-name="Inbox"]').textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
       studioDraw(r);
+      document.body.classList.toggle("slim", pref("slim") === "1");
       $("#projects").innerHTML = [...new Set([project, "Game", ...r.projects])]
         .map((x) => "<option>" + esc(x) + "</option>")
         .join("");
@@ -1064,6 +1144,111 @@
     }
     /*studio*/
     /*ideas*/
+
+    function pref(key, fallback = "") {
+      try {
+        return localStorage.getItem("kg:" + project + ":" + key) ?? fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function remember(key, value) {
+      try {
+        localStorage.setItem("kg:" + project + ":" + key, value);
+      } catch {}
+    }
+    function navigation() {
+      const menu = $("#panels");
+      const existing = [...menu.children];
+      const entries = [
+        [
+          "☰",
+          "Menu",
+          () => {
+            document.body.classList.toggle("slim");
+            remember("slim", +document.body.classList.contains("slim"));
+          },
+        ],
+        [
+          "▦",
+          "Tablica",
+          () => {
+            ideasBox.open = false;
+            $("main").scrollIntoView();
+          },
+        ],
+        [
+          "✧",
+          "Pomysły",
+          () => {
+            ideasBox.open = true;
+            ideaInput.focus();
+          },
+        ],
+        ["▤", "Inbox"],
+        ["◉", "Agenci", () => agents()],
+        ["▷", "Playtest"],
+        ["≡", "Kolejka"],
+        ["Analiza"],
+        ["↗", "Quick Wins"],
+        ["◷", "Niedokończone"],
+        ["▥", "Wydajność"],
+        ["Projekt"],
+        ["◇", "Funkcje"],
+        ["✓", "Decyzje"],
+        ["⚙", "Ustawienia", () => settings()],
+      ];
+      for (const [icon, name, fn] of entries) {
+        if (!name) {
+          let label = document.createElement("small");
+          label.textContent = icon;
+          menu.append(label);
+          continue;
+        }
+        const el =
+          existing.find((x) => x.dataset.name === name) ||
+          document.createElement("button");
+        if (fn) {
+          el.textContent = name;
+          el.onclick = fn;
+        }
+        el.title = name;
+        el.dataset.icon = icon;
+        el.setAttribute("aria-label", name);
+        if (name === "Tablica") el.className = "current";
+        menu.append(el);
+      }
+    }
+    function agents() {
+      const active = tasks.filter((t) =>
+        ["In Progress", "Blocked", "Review"].includes(t.status),
+      );
+      panel(
+        "Agenci",
+        active
+          .map(
+            (t) =>
+              '<p><button data-agent="' +
+              t.id +
+              '">#' +
+              t.id +
+              " · " +
+              esc(t.title) +
+              "</button><br>" +
+              esc(t.agent) +
+              " · " +
+              esc(t.status) +
+              " " +
+              (cloudLink(t.cloudId) || link(t.thread)) +
+              "</p>",
+          )
+          .join("") || "Brak aktywnych zadań.",
+      );
+      for (const el of modal.querySelectorAll("[data-agent]"))
+        el.onclick = () => show(active.find((t) => t.id === +el.dataset.agent));
+    }
+    navigation();
+
     start().catch(fail);
   </script>
 </html>
