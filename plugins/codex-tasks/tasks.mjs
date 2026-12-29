@@ -364,6 +364,23 @@ function run(a = {}) {
       actions.includes(action) || (action === "ideaResult" && a[internal]),
       "Nieznana akcja",
     );
+  if (id != null)
+    check(Number.isSafeInteger(id) && id > 0, "Podaj dodatni numer karty.");
+  if (a.version != null)
+    check(
+      Number.isSafeInteger(a.version) && a.version > 0,
+      "Wersja to liczba wpisów historii karty.",
+    );
+  if (["add", "edit", "suggest", "idea"].includes(action)) {
+    check(typeof area === "string" && area.trim(), "Podaj obszar zadania.");
+    for (const field of ["files", "feature"])
+      check(
+        a[field] == null || typeof a[field] === "string",
+        "Pole " + field + " musi zawierać tekst.",
+      );
+  }
+  if (action === "comment")
+    check(typeof note === "string" && note.trim(), "Wpisz komentarz.");
   for (const v of [agent, note, title, area, details, commit, thread])
     check(typeof v === "string", "Oczekiwano tekstu");
   check(
@@ -407,9 +424,42 @@ function run(a = {}) {
           );
         }
         check(
-          title.trim() && Array.isArray(depends) && depends.every(find),
-          "Podaj tytuł i istniejące zależności",
+          title.trim() &&
+            Array.isArray(depends) &&
+            depends.every(
+              (i) => Number.isSafeInteger(i) && names.includes(find(i)?.status),
+            ) &&
+            new Set(depends).size === depends.length,
+          "Podaj tytuł i różne numery istniejących zadań. Pomysły i propozycje najpierw przenieś do To Do.",
         );
+        if (action === "add" && !a.source && !a.audit && !a.image) {
+          const norm = (v) =>
+            (v || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
+          const duplicate = tasks.find(
+            (x) =>
+              names.includes(x.status) &&
+              x.status !== "Completed" &&
+              !x.photo &&
+              !x.audit &&
+              !x.source &&
+              norm(x.title) === norm(title) &&
+              norm(x.area) === norm(area) &&
+              x.details.trim() === details.trim() &&
+              x.priority === priority &&
+              norm(x.feature) === norm(a.feature) &&
+              (x.files || "").trim() === (a.files || "").trim() &&
+              x.depends.length === depends.length &&
+              x.depends.every((i) => depends.includes(i)),
+          );
+          if (duplicate)
+            throw Error(
+              "Identyczne zadanie już istnieje (#" +
+                duplicate.id +
+                ", " +
+                duplicate.status +
+                "). Użyj tej karty lub doprecyzuj zakres.",
+            );
+        }
         t = {
           id: tasks.length + 1,
           title,
@@ -455,11 +505,17 @@ function run(a = {}) {
             (x) =>
               x.status === names[0] &&
               (!a.area || x.area === area) &&
-              x.depends.every((i) => find(i).status === names[4]),
+              x.depends.every((i) => find(i)?.status === names[4]) &&
+              (a.isolated || a.override || !conflicts(x, tasks).length),
           )
           .sort((x, y) => x.priority - y.priority)[0];
       }
-      check(t, "Brak dostępnego zadania");
+      check(
+        t,
+        id != null
+          ? "Brak karty #" + id + " w tym projekcie. Odśwież tablicę."
+          : "Brak gotowego zadania bez konfliktu. Sprawdź obszar, zależności i aktywne rezerwacje.",
+      );
       if (a.version != null)
         check(
           t.history.length === a.version,
@@ -615,9 +671,22 @@ function run(a = {}) {
         );
       if (action === "claim") {
         check(
-          t.status === names[0] &&
-            t.depends.every((i) => find(i).status === names[4]),
-          "Zajęte lub czeka na zależności",
+          t.status === names[0],
+          "Zadanie #" +
+            t.id +
+            " ma status " +
+            t.status +
+            (t.agent ? " (" + t.agent + ")" : "") +
+            ". Wybierz inne gotowe zadanie. Nie zmieniaj tej rezerwacji.",
+        );
+        const waiting = t.depends.filter((i) => find(i)?.status !== names[4]);
+        check(
+          !waiting.length,
+          "Zadanie #" +
+            t.id +
+            " czeka na #" +
+            waiting.join(", #") +
+            ". Sprawdź zależności przed ponowną próbą.",
         );
         check(
           thread || a[internal],
@@ -638,7 +707,9 @@ function run(a = {}) {
       if (["note", "block", "review", "complete"].includes(action)) {
         check(
           t.status === names[1] && a.key === t.key,
-          "Brak aktywnej rezerwacji",
+          "Nieaktualna rezerwacja #" +
+            t.id +
+            ". Zatrzymaj pracę i odśwież tablicę. Nie przejmuj cudzej karty.",
         );
         check(note.trim(), "Dodaj opis wyniku lub przeszkody");
         if (Number.isSafeInteger(a.changed) && a.changed > 0)
@@ -663,6 +734,10 @@ function run(a = {}) {
         t.status = names[4];
       }
       if (action === "reopen") {
+        check(
+          t.status !== "In Progress" || a.version === t.history.length,
+          "Odśwież kartę i potwierdź zwolnienie bieżącej rezerwacji z aktualną wersją.",
+        );
         t.status = names[0];
         delete t.cloudId;
         delete t.key;
@@ -670,6 +745,10 @@ function run(a = {}) {
         delete t.thread;
       }
       if (action === "link") {
+        check(
+          t.status !== "In Progress" || t.key === a.key,
+          "Zmiana aktywnego wątku wymaga klucza rezerwacji.",
+        );
         check(thread, "Podaj ID rozmowy");
         t.thread = thread;
       }
@@ -705,16 +784,25 @@ function run(a = {}) {
         typeof a.feature === "string"
       )
         t.feature = a.feature.trim();
-      t.history.push({
-        action,
-        at: new Date().toISOString(),
-        note,
-        commit,
-        cloudId: t.cloudId,
-        thread: thread || t.thread,
-        agent,
-        status: t.status,
-      });
+      const last = t.history.at(-1);
+      const retry =
+        action === "note" &&
+        last?.action === action &&
+        last.note === note &&
+        last.agent === agent &&
+        last.thread === (thread || t.thread) &&
+        last.commit === commit;
+      if (!retry)
+        t.history.push({
+          action,
+          at: new Date().toISOString(),
+          note,
+          commit,
+          cloudId: t.cloudId,
+          thread: thread || t.thread,
+          agent,
+          status: t.status,
+        });
       db.prepare("INSERT OR REPLACE INTO boards VALUES (?,?)").run(
         project,
         JSON.stringify(tasks),
