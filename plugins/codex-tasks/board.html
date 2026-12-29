@@ -2051,13 +2051,29 @@
         (!document.hidden || pref("sound") === "1")
       );
     }
+    let scheduled = false,
+      refreshing = false;
+    const sleeping = () => document.hidden && pref("sound") !== "1";
     function flush() {
-      if (!dirty || !available()) return;
-      dirty = false;
-      load();
+      if (!dirty || scheduled || refreshing || sleeping()) return;
+      scheduled = true;
+      const run = async () => {
+        scheduled = false;
+        if (!dirty || !available()) return;
+        dirty = false;
+        refreshing = true;
+        try {
+          await load();
+        } finally {
+          refreshing = false;
+          flush();
+        }
+      };
+      if (document.hidden) queueMicrotask(run);
+      else requestAnimationFrame(run);
     }
     function connectEvents() {
-      if (embed || !window.EventSource || stream) return;
+      if (sleeping() || embed || !window.EventSource || stream) return;
       try {
         stream = new EventSource("/events");
         stream.onmessage = (e) => {
@@ -2082,7 +2098,16 @@
     });
     modal.addEventListener("close", flush);
     document.addEventListener("dragend", flush);
-    document.addEventListener("visibilitychange", flush);
+    document.addEventListener("visibilitychange", () => {
+      if (sleeping()) {
+        stream?.close();
+        stream = null;
+        dirty = false;
+      } else {
+        connectEvents();
+        flush();
+      }
+    });
     async function start() {
       if (!fromFolder)
         try {
@@ -2115,8 +2140,8 @@
             document.body.classList.contains("offline") ||
             lastDay !== new Date().toLocaleDateString("pl")
           ) {
-            dirty = false;
-            load();
+            dirty = true;
+            flush();
           } else updateClocks();
         },
         embed ? 15000 : 3000,
