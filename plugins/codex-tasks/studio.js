@@ -166,3 +166,40 @@ function followup(t) {
     $("form").after(box);
   }
 }
+function ready(t) {
+  return (
+    t.status === "To Do" &&
+    t.depends.every(
+      (i) => tasks.find((x) => x.id === i)?.status === "Completed",
+    )
+  );
+}
+function quickWins() {
+  return tasks
+    .filter(
+      (t) =>
+        ready(t) &&
+        t.risk === "low" &&
+        t.confidence >= 85 &&
+        t.difficulty <= 3 &&
+        ["high", "medium"].includes(t.impact),
+    )
+    .sort((a, b) => a.priority - b.priority || a.difficulty - b.difficulty);
+}
+addPanel("Quick Wins", () => {
+  const list = quickWins();
+  panel(
+    "Quick Wins",
+    list
+      .map(
+        (t) =>
+          `<p><button class="launch" data-win="${t.id}">Start</button><small>#${t.id} · ${t.confidence}% · ${t.difficulty}/10</small><br>${esc(t.title)}</p><hr>`,
+      )
+      .join("") || "Brak gotowych kart o niskim ryzyku i pewności ≥ 85%.",
+  );
+  for (const b of modal.querySelectorAll("[data-win]"))
+    b.onclick = () => {
+      modal.close();
+      startCard(list.find((t) => t.id === +b.dataset.win));
+    };
+});

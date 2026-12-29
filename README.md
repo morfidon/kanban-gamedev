@@ -118,3 +118,7 @@ Wybierz **Playtest** i zapisz obserwację z opcjonalnym PNG lub JPEG (do 8 MB). 
 ### 5. Co jeszcze sprawdzić?
 
 Po Review lub Completed otwórz kartę. Pytania wynikają z tematu, np. przy pociągach o pełny magazyn i zapis gry. Kliknij pytanie, by dodać powiązany test do To Do. To sugestie weryfikacji, nie stwierdzone błędy.
+
+### 6. Quick Wins
+
+Zobacz zaakceptowane propozycje bez blokujących zależności. Filtr wymaga niskiego ryzyka, wpływu medium lub high, trudności do 3/10 i pewności od 85%. Najpierw zobaczysz zadania o najwyższym priorytecie.
