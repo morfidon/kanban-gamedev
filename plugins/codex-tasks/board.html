@@ -652,6 +652,24 @@
       text-align: left;
       overflow-wrap: anywhere;
     }
+    #attention {
+      max-height: 150px;
+      overflow: auto;
+    }
+    article aside + small {
+      display: block;
+    }
+    @media (min-width: 901px) {
+      body:not(.focus) #settings {
+        display: none;
+      }
+    }
+    #panels button:before {
+      flex-shrink: 0;
+    }
+    #ideas:not(.full) .ideaGroup {
+      max-height: 195px;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -665,7 +683,9 @@
     ><button id="newProject">+ Projekt</button><small id="stats"></small>
   </header>
   <nav>
-    <button id="commands" title="Polecenia i projekty (Ctrl + K)">⌘ K</button>
+    <button id="commands" title="Polecenia i projekty (Ctrl + K)">
+      Ctrl K
+    </button>
     <input
       id="query"
       aria-label="Szukaj"
@@ -1356,7 +1376,7 @@
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
-        e.target.matches("input,textarea,select,button")
+        e.target.matches("input,textarea,select,[contenteditable]")
       )
         return;
       if (e.key.toLowerCase() === "i") {
@@ -1398,7 +1418,11 @@
       await load();
       setInterval(
         () => {
-          if ((!modal.open || $("#ideaDetail")) && !document.hidden) load();
+          if (
+            (!modal.open || $("#ideaDetail")) &&
+            (!document.hidden || pref("sound") === "1")
+          )
+            load();
         },
         embed ? 15000 : 3000,
       );
@@ -1406,7 +1430,10 @@
     /*studio*/
     /*ideas*/
 
+    const preferences = new Map();
     function pref(key, fallback = "") {
+      if (preferences.has(project + "\0" + key))
+        return preferences.get(project + "\0" + key);
       try {
         return localStorage.getItem("kg:" + project + ":" + key) ?? fallback;
       } catch {
@@ -1414,6 +1441,7 @@
       }
     }
     function remember(key, value) {
+      preferences.set(project + "\0" + key, String(value));
       try {
         localStorage.setItem("kg:" + project + ":" + key, value);
       } catch {}
@@ -1453,8 +1481,8 @@
         ["≡", "Kolejka"],
         ["Analiza"],
         ["↗", "Quick Wins"],
-        ["◷", "Niedokończone"],
-        ["▥", "Wydajność"],
+        ["…", "Niedokończone"],
+        ["≈", "Wydajność"],
         ["Projekt"],
         ["◇", "Funkcje"],
         ["✓", "Decyzje"],
@@ -1518,7 +1546,10 @@
       );
     }
     function attention() {
-      const rows = alerts(),
+      const rows = alerts().sort(
+          (a, b) =>
+            Number(!!a.conflicts?.length) - Number(!!b.conflicts?.length),
+        ),
         box = $("#attention");
       box.hidden = !rows.length;
       box.innerHTML =
@@ -1803,7 +1834,10 @@
       }
       input.oninput = list;
       input.onkeydown = (e) => {
-        if (e.key === "Enter") box.firstElementChild?.click();
+        if (e.key === "Enter") {
+          e.preventDefault();
+          box.firstElementChild?.click();
+        }
         if (e.key === "ArrowDown") box.firstElementChild?.focus();
       };
       list();

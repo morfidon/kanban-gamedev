@@ -1,8 +1,7 @@
 let snapshot = {};
 function studioDraw(r) {
   if (snapshot.project !== r.project) {
-    feature = "";
-    $("#filtered")?.remove();
+    setFeature(pref("feature"));
   }
   snapshot = r;
 }
@@ -389,21 +388,25 @@ addPanel("Funkcje", () => {
   );
   for (const el of modal.querySelectorAll("[data-feature]"))
     el.onclick = () => {
-      feature = el.dataset.feature;
       modal.close();
-      $("#filtered")?.remove();
-      const chip = document.createElement("button");
-      chip.id = "filtered";
-      chip.textContent = feature + " ×";
-      chip.onclick = () => {
-        feature = "";
-        chip.remove();
-        render();
-      };
-      $("nav").append(chip);
+      setFeature(el.dataset.feature);
       render();
     };
 });
+function setFeature(value) {
+  feature = value;
+  remember("feature", value);
+  $("#filtered")?.remove();
+  if (!value) return;
+  const chip = document.createElement("button");
+  chip.id = "filtered";
+  chip.textContent = value + " ×";
+  chip.onclick = () => {
+    setFeature("");
+    render();
+  };
+  $("nav").append(chip);
+}
 function benchmarks() {
   const metrics = {
     fps: "FPS",
@@ -513,7 +516,10 @@ function settings(create = false, after) {
       document.body.classList.toggle("dense", e.target.checked);
     };
     $("#autoPref").checked = $("#autoIdeas").checked;
-    $("#autoPref").onchange = () => $("#autoIdeas").click();
+    $("#autoPref").onchange = () => {
+      $("#autoIdeas").click();
+      renderIdeas();
+    };
     $("#sound").checked = pref("sound") === "1";
     $("#sound").onchange = (e) => {
       remember("sound", +e.target.checked);

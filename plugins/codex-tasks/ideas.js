@@ -27,14 +27,17 @@ let fullIdeas = false;
 function fullView(on) {
   fullIdeas = on;
   archive = false;
-  ideaFilter = "";
+  ideaFilter = pref("category");
   ideasBox.open = true;
   renderIdeas();
 }
 $("#allIdeas").onclick = () => fullView(!fullIdeas);
 ideasBox.ontoggle = () => {
   remember("peek", +ideasBox.open);
-  if (!ideasBox.open) fullIdeas = false;
+  if (!ideasBox.open) {
+    fullIdeas = false;
+    archive = false;
+  }
   renderIdeas();
 };
 function renderIdeas() {
@@ -51,6 +54,9 @@ function renderIdeas() {
     } catch {}
   }
   const ideas = ideaList();
+  ideaInput.title = $("#autoIdeas").checked
+    ? "Kategoria AI włączona · zmień w ustawieniach"
+    : "Zapis bez kategoryzacji AI";
   const active = ideas.filter((t) => t.status === "Idea");
   $("#inspire").hidden = $("#revisit").hidden = archive || !active.length;
   $("#inspire").disabled = !active.some((t) => !waiting(t));
@@ -79,7 +85,11 @@ function renderIdeas() {
     : "Zobacz wszystkie (" + active.length + ")";
   $("#allIdeas").hidden = !ideas.length;
   $("#ideas").classList.toggle("full", fullIdeas);
-  if (!fullIdeas) list = list.sort((a, b) => b.id - a.id).slice(0, 3);
+  if (!fullIdeas)
+    list = active
+      .filter((t) => [t.title, t.area].join(" ").toLowerCase().includes(q))
+      .sort((a, b) => b.id - a.id)
+      .slice(0, 3);
   const grouped = categories
     .map((area) => [
       area,
@@ -125,8 +135,7 @@ async function ideaAct(t, action, data = {}, detail = false) {
     if (name !== project) return;
     if (modal.open && $("#ideaDetail") && !detail) modal.close();
     if (action === "promote") {
-      feature = "";
-      $("#filtered")?.remove();
+      setFeature("");
       $("#areas").value = "";
       $("#query").value = "";
       saveFilters();
@@ -352,6 +361,7 @@ $("#captureIdea").onsubmit = async (e) => {
     }
     archive = false;
     ideaFilter = "";
+    remember("category", "");
     $("#query").value = "";
     saveFilters();
     ideasBox.open = true;
