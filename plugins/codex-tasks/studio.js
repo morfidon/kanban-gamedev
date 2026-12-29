@@ -91,3 +91,49 @@ addPanel("Decyzje", () => {
     }
   };
 });
+async function displayPhoto(photo, after) {
+  try {
+    const { data } = await api({ op: "photo", photo });
+    const img = new Image();
+    img.style.width = "100%";
+    img.alt = "Playtest";
+    img.src =
+      "data:image/" +
+      (data.startsWith("/9j") ? "jpeg" : "png") +
+      ";base64," +
+      data;
+    after.after(img);
+  } catch (e) {
+    fail(e);
+  }
+}
+function fileData(file) {
+  return new Promise((ok, no) => {
+    const reader = new FileReader();
+    reader.onload = () => ok(reader.result.split(",")[1]);
+    reader.onerror = () => no(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+function playtest() {
+  panel(
+    "Playtest",
+    '<form><input id="observation" autofocus required placeholder="Co się stało?" style="width:100%"><p><input id="screen" type="file" accept="image/png,image/jpeg"></p><footer><button class="primary">Zapisz</button></footer></form>',
+  );
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const file = $("#screen").files[0];
+      await api({
+        op: "playtest",
+        title: $("#observation").value,
+        image: file ? await fileData(file) : undefined,
+      });
+      modal.close();
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  };
+}
+addPanel("Playtest", playtest);

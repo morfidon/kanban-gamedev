@@ -1,3 +1,4 @@
+import { attach, revision } from "./media.mjs";
 import { directory } from "./project.mjs";
 import { reviewers, brief } from "./reviewers.mjs";
 import { launch } from "./launch.mjs";
@@ -41,7 +42,31 @@ function decisions(project) {
       ?.text || ""
   );
 }
+db.exec(
+  "CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, project TEXT, content BLOB)",
+);
 async function start(a) {
+  if (a.op === "playtest") {
+    const commit = revision(folderFor(a.project));
+    return run({
+      project: a.project,
+      title: a.title,
+      action: "add",
+      area: "Playtest",
+      details: a.details || "",
+      agent: "Playtest",
+      commit,
+      image: a.image,
+    });
+  }
+  if (a.op === "photo") {
+    const data = db
+      .prepare("SELECT content FROM media WHERE project=? AND id=?")
+      .get(a.project, a.photo);
+    check(data, "Brak zdjęcia");
+    return { data: Buffer.from(data.content).toString("base64") };
+  }
+
   if (a.op === "decisions") {
     check(
       typeof a.text === "string" && a.text.length <= 10000,
@@ -177,6 +202,7 @@ function run(a = {}) {
             : {}),
           history: [],
         };
+        if (a.image) t.photo = attach(db, project, a.image);
         tasks.push(t);
       } else if (action === "claim" && id == null) {
         t = tasks
@@ -343,7 +369,10 @@ const launcher = {
   inputSchema: {
     type: "object",
     properties: {
-      op: { type: "string", enum: ["models", "decisions", "start"] },
+      op: {
+        type: "string",
+        enum: ["models", "playtest", "photo", "decisions", "start"],
+      },
       project: str,
       id: int,
       version: int,
@@ -351,6 +380,10 @@ const launcher = {
       model: str,
       effort: str,
       text: str,
+      image: str,
+      photo: str,
+      title: str,
+      details: str,
       previous: str,
       reviewer: str,
       extra: str,
@@ -434,7 +467,7 @@ if (process.argv.includes("--web")) {
       req.setEncoding("utf8");
       for await (const part of req) {
         body += part;
-        check(body.length < 100000, "Limit");
+        check(body.length < 11500000, "Limit");
       }
       res.setHeader("Content-Type", "application/json");
       const a = JSON.parse(body);

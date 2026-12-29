@@ -110,3 +110,7 @@ Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev) obok te
 ### 3. Decyzje
 
 Zapisz np. „W solo da się ukończyć budowę statku bez pomocy drugiego gracza”. Każdy nowy wątek z tablicy otrzyma decyzje swojej gry. Są też dostępne przez MCP.
+
+### 4. Playtest
+
+Wybierz **Playtest** i zapisz obserwację z opcjonalnym PNG lub JPEG (do 8 MB). Karta zawiera datę, wersję z Git i commit, jeśli folder jest powiązany. Na Windowsie uruchom Board.cmd i osobno **Playtest.cmd**, wpisz nazwę projektu. **Ctrl + Alt + K** przechwytuje cały ekran główny. Wpisz uwagę lub użyj Win + H. Anulowanie odrzuca zrzut. Zamknij okno skryptu, by wyłączyć skrót. Zrzuty są w lokalnej bazie, poza repo.

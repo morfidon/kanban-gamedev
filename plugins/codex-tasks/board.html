@@ -680,6 +680,7 @@
               .join("")
           : "");
       modal.showModal();
+      if (t?.photo) displayPhoto(t.photo, modal.querySelector("h2"));
       async function save(action, fields = {}) {
         try {
           await api({
