@@ -294,7 +294,7 @@ const html = readFileSync(new URL("./board.html", import.meta.url), "utf8")
   .replace("/*studio*/", () =>
     readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
   );
-const uri = "ui://codex-tasks/board-v70";
+const uri = "ui://codex-tasks/board-v80";
 const mimeType = "text/html;profile=mcp-app";
 const scheduleIdeas = makeIdeas(
   (project) => run({ project }),
@@ -868,7 +868,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.7.0" },
+        serverInfo: { name: "codex-tasks", version: "0.8.0" },
       };
     case "ping":
       return {};

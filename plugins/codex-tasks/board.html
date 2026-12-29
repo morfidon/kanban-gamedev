@@ -443,12 +443,10 @@
       padding: 9px 6px;
       font-size: 14px;
     }
-    #panels button:before {
-      content: attr(data-icon);
-      font: 18px system-ui;
-      min-width: 24px;
-      text-align: center;
+    #panels button svg {
+      margin: 0 3px;
       color: #99b2cd;
+      flex-shrink: 0;
     }
     #panels button:hover,
     #panels button.current {
@@ -664,11 +662,22 @@
         display: none;
       }
     }
-    #panels button:before {
-      flex-shrink: 0;
-    }
+
     #ideas:not(.full) .ideaGroup {
       max-height: 195px;
+    }
+    @media (min-width: 950px) {
+      main {
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(222px, 1fr);
+        grid-template-columns: none;
+        overflow-x: auto;
+        padding-bottom: 8px;
+        align-items: start;
+      }
+    }
+    #panels .current svg {
+      color: #75edbe;
     }
   </style>
   <header>
@@ -830,6 +839,7 @@
       $("#error").textContent = "";
       const state = JSON.stringify([
         project,
+        new Date().toLocaleDateString("pl"),
         r.cwd,
         r.valid,
         r.env,
@@ -847,7 +857,7 @@
       tasks = r.tasks.filter(
         (t) => !["Idea", "ArchivedIdea"].includes(t.status),
       );
-      $('[data-name="Inbox"]').textContent =
+      $('[data-name="Inbox"] span').textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
       studioDraw(r);
       document.body.classList.toggle("dense", pref("dense") === "1");
@@ -1403,7 +1413,7 @@
       if (embed) {
         await send("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "Codex Tasks", version: "0.7.0" },
+          appInfo: { name: "Codex Tasks", version: "0.8.0" },
           appCapabilities: {},
         });
         parent.postMessage(
@@ -1449,6 +1459,22 @@
     function navigation() {
       const menu = $("#panels");
       const existing = [...menu.children];
+      const symbols = {
+        Menu: "M4 6h16M4 12h16M4 18h16",
+        Tablica: "M3 4h18v16H3z M9 4v16 M15 4v16",
+        Pomysły: "M9 17v-2a7 7 0 1 1 6 0v2z M10 21h4",
+        Inbox: "M3 14l4-9h10l4 9v6H3z M3 14h6l1 2h4l1-2h6",
+        Agenci: "M4 7h16v12H4z M12 7V3 M9 12v2 M15 12v2 M2 11v4 M22 11v4",
+        Playtest: "M6 4l13 8-13 8z",
+        Kolejka: "M8 6h13M8 12h13M8 18h13 M3 6h1M3 12h1M3 18h1",
+        "Quick Wins": "M14 2L4 14h7l-1 8 10-13h-7z",
+        Niedokończone: "M4 6a9 9 0 1 1-1 10 M4 2v5h5 M12 7v5l4 2",
+        Wydajność: "M2 12h5l3-9 4 18 3-9h5",
+        Funkcje: "M12 3l10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5",
+        Decyzje: "M4 12l5 5L20 6",
+        Ustawienia:
+          "M3 6h4m4 0h10 M3 12h10m4 0h4 M3 18h4m4 0h10 M7 4h4v4H7z M13 10h4v4h-4z M7 16h4v4H7z",
+      };
       const entries = [
         [
           "☰",
@@ -1503,7 +1529,12 @@
           el.onclick = fn;
         }
         el.title = name;
-        el.dataset.icon = icon;
+        el.innerHTML =
+          '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+          symbols[name] +
+          '"/></svg><span>' +
+          esc(name) +
+          "</span>";
         el.setAttribute("aria-label", name);
         if (name === "Tablica") el.className = "current";
         menu.append(el);
@@ -1652,8 +1683,11 @@
         if (!groups.has(name)) groups.set(name, []);
         groups.get(name).push(t);
       }
-      const expanded = [...document.querySelectorAll("main details[open]")].map(
-        (x) => x.dataset.group,
+      const expanded = new Map(
+        [...document.querySelectorAll("main details")].map((x) => [
+          x.dataset.group,
+          x.open,
+        ]),
       );
       return (
         '<button id="groupBy">' +
@@ -1666,8 +1700,8 @@
               '<details data-group="' +
               esc(key) +
               '" ' +
-              (expanded.includes(key) ||
-              (version ? n === 0 : name === "Dzisiaj") ||
+              ((expanded.get(key) ??
+                (version ? n === 0 : name === "Dzisiaj")) ||
               $("#query").value
                 ? "open"
                 : "") +
