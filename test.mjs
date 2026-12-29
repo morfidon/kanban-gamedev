@@ -36,7 +36,7 @@ try {
     thread = randomUUID();
   assert.equal((await a({}, "initialize")).serverInfo.name, "codex-tasks");
   assert.equal(
-    (await a({ cwd: process.cwd() })).cwd,
+    (await a({ project: "Game", cwd: process.cwd() })).cwd,
     realpathSync(process.cwd()),
   );
   assert.equal((await b({})).cwd, realpathSync(process.cwd()));
@@ -284,3 +284,80 @@ try {
 }
 if (process.env.TEST_GIT_AUDIT) assert.match(audit(process.cwd(), 1), /TODO/);
 console.log("PASS batch cutoff, capture and measurement import, history audit");
+
+import { DatabaseSync } from "node:sqlite";
+import { selectProject, recent } from "./plugins/codex-tasks/recent.mjs";
+const fixtures = realpathSync(mkdtempSync(join(tmpdir(), "recent-")));
+const memory = new DatabaseSync(":memory:");
+try {
+  for (const table of ["boards", "decisions", "benchmarks"])
+    memory.exec("CREATE TABLE " + table + "(project TEXT)");
+  memory.exec("CREATE TABLE folders(project TEXT PRIMARY KEY, cwd TEXT)");
+  const main = join(fixtures, "one", "Game"),
+    linked = join(fixtures, "linked"),
+    other = join(fixtures, "two", "Game");
+  mkdirSync(main, { recursive: true });
+  mkdirSync(other, { recursive: true });
+  const git = (...args) =>
+    execFileSync("git", ["-C", main, ...args], { stdio: "pipe" });
+  git("init", "-b", "dev");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "--allow-empty",
+    "-m",
+    "init",
+  );
+  git("worktree", "add", "-b", "testing", linked);
+  assert.equal(selectProject(memory, linked), "Game");
+  assert.equal(selectProject(memory, main), "Game");
+  assert.equal(selectProject(memory, other), "Game (2)");
+  assert.throws(() => selectProject(memory, other, "Game"));
+  assert.equal(
+    memory.prepare("SELECT cwd FROM folders WHERE project='Game'").get().cwd,
+    main,
+  );
+  const pages = [
+    {
+      data: [
+        { cwd: linked, updatedAt: 30 },
+        { cwd: join(fixtures, "deleted"), updatedAt: 26 },
+      ],
+      nextCursor: "two",
+    },
+    {
+      data: [
+        { cwd: other, updatedAt: 20 },
+        { cwd: main, updatedAt: 10 },
+      ],
+    },
+  ];
+  const { recent: items } = await recent(memory, () => ({
+    init: async () => {},
+    close() {},
+    call: async (method, options) => {
+      assert.equal(method, "thread/list");
+      if (pages.length === 1) assert.equal(options.cursor, "two");
+      return pages.shift();
+    },
+  }));
+  assert.deepEqual(
+    items.map((i) => [i.project, i.updatedAt]),
+    [
+      ["Game", 30],
+      ["Game (2)", 20],
+    ],
+  );
+  mkdirSync(join(main, "child"));
+  writeFileSync(join(main, "child", "project.godot"), "");
+  assert.equal(selectProject(memory, join(main, "child")), "child");
+  console.log(
+    "PASS recent projects, pagination, missing folders, worktrees, collisions and Godot subprojects",
+  );
+} finally {
+  memory.close();
+  rmSync(fixtures, { recursive: true, force: true });
+}

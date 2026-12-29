@@ -1,3 +1,4 @@
+import { recent, selectProject } from "./recent.mjs";
 import { branchOf, submit, status } from "./cloud.mjs";
 import { history, measure } from "./performance.mjs";
 import { audit } from "./audit.mjs";
@@ -112,6 +113,8 @@ for (const { project, data } of db
 }
 async function start(a) {
   check(typeof a.project === "string" && a.project.trim(), "Podaj projekt");
+  if (a.op === "recent") return recent(db);
+  if (a.op === "selectProject") return { project: selectProject(db, a.cwd) };
   const cfg = config(a.project);
   if (a.op === "configure") {
     const env = (a.env || "").trim();
@@ -289,7 +292,7 @@ const html = readFileSync(
 ).replace("/*studio*/", () =>
   readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
 );
-const uri = "ui://codex-tasks/board-v50";
+const uri = "ui://codex-tasks/board-v60";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
   "measure",
@@ -569,7 +572,7 @@ const tools = [
   {
     name: "board",
     description:
-      "Show shared game tasks and thread history. Default Game. Pass cwd as the absolute current game project directory on first use to bind this board.",
+      "Show the game board. Pass the current absolute game folder as cwd without project to resolve the matching board. Reuse the returned project in later calls.",
     inputSchema: { type: "object", properties: { project: str, cwd: str } },
     _meta: {
       ui: { resourceUri: uri },
@@ -634,6 +637,8 @@ const launcher = {
       op: {
         type: "string",
         enum: [
+          "recent",
+          "selectProject",
           "configure",
           "cloud",
           "cloudReview",
@@ -682,7 +687,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.5.0" },
+        serverInfo: { name: "codex-tasks", version: "0.6.0" },
       };
     case "ping":
       return {};
@@ -708,8 +713,14 @@ async function rpc({ method, params: p }) {
             : run(
                 p.name !== "task"
                   ? {
-                      project: p.arguments?.project,
-                      cwd: p.name === "board" ? p.arguments?.cwd : undefined,
+                      project:
+                        p.name === "board" && p.arguments?.cwd
+                          ? selectProject(
+                              db,
+                              p.arguments.cwd,
+                              p.arguments.project,
+                            )
+                          : p.arguments?.project,
                     }
                   : p.arguments,
               );
@@ -727,7 +738,7 @@ async function rpc({ method, params: p }) {
 if (process.argv.includes("--web")) {
   const target = process.argv[process.argv.indexOf("--web") + 1];
 
-  if (target) remember("Game", target, true);
+  const initial = target ? selectProject(db, target) : null;
   const host = "127.0.0.1:47631";
   createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -735,7 +746,15 @@ if (process.argv.includes("--web")) {
       check(req.headers.host === host, "Host");
       if (req.method === "GET" && req.url === "/") {
         res.setHeader("Content-Type", "text/html;charset=utf-8");
-        return res.end(html);
+        return res.end(
+          html.replace("/*initial-board*/", () =>
+            initial
+              ? "project=" +
+                JSON.stringify(initial).replaceAll("<", "\\u003c") +
+                ";fromFolder=true;"
+              : "",
+          ),
+        );
       }
       check(
         req.method === "POST" &&

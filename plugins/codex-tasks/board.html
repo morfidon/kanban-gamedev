@@ -307,6 +307,38 @@
     [hidden] {
       display: none !important;
     }
+    .recentRow {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      text-align: left;
+      width: 100%;
+      margin: 7px 0;
+      gap: 2px 10px;
+    }
+    .recentRow strong {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .recentRow small {
+      grid-column: 1/-1;
+      overflow-wrap: anywhere;
+    }
+    .recentRow time {
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    #recentList {
+      max-height: 52vh;
+      overflow: auto;
+    }
+    #recentSearch {
+      width: 100%;
+      margin-bottom: 8px;
+    }
+    #manual {
+      margin-top: 12px;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -340,11 +372,13 @@
     const $ = (s) => document.querySelector(s),
       modal = $("dialog"),
       embed = parent !== window;
+    let fromFolder = false;
     let project = "Game",
       tasks = [],
       seq = 0,
       pending = new Map(),
       epoch = 0;
+    /*initial-board*/
     const esc = (v) =>
       String(v ?? "")
         .replaceAll("&", "&amp;")
@@ -373,6 +407,7 @@
         m?.method === "ui/notifications/tool-result" &&
         m.params.structuredContent?.tasks
       ) {
+        ++epoch;
         project = m.params.structuredContent.project;
         draw(m.params.structuredContent);
       }
@@ -410,6 +445,9 @@
     }
     let previous = "";
     function draw(r) {
+      try {
+        localStorage.setItem("kanban.lastBoard", r.project);
+      } catch {}
       $("#error").textContent = "";
       const state = JSON.stringify([
         project,
@@ -862,6 +900,7 @@
     };
     $("#projects").onchange = (e) => {
       project = e.target.value;
+      previousViewReset();
       load();
     };
     $("#areas").onchange = $("#query").oninput = render;
@@ -886,10 +925,14 @@
       }
     });
     async function start() {
+      if (!fromFolder)
+        try {
+          project = localStorage.getItem("kanban.lastBoard") || "Game";
+        } catch {}
       if (embed) {
         await send("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "Codex Tasks", version: "0.5.0" },
+          appInfo: { name: "Codex Tasks", version: "0.6.0" },
           appCapabilities: {},
         });
         parent.postMessage(

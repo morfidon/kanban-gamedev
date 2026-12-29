@@ -530,7 +530,79 @@ function previousViewReset() {
   $("#query").value = "";
 }
 $("#settings").onclick = () => settings();
-$("#newProject").onclick = () => settings(true);
+$("#newProject").onclick = pickProject;
+async function pickProject() {
+  panel(
+    "Ostatnie projekty Codexa",
+    '<input autofocus type="search" id="recentSearch" placeholder="Szukaj nazwy lub ścieżki…" aria-label="Szukaj projektu"><div id="recentList">Pobieram projekty…</div><button id="manual">+ Inny folder</button>',
+  );
+  const list = $("#recentList"),
+    search = $("#recentSearch");
+  $("#manual").onclick = () => settings(true);
+  try {
+    const { recent } = await api({ op: "recent" });
+    if (!list.isConnected) return;
+    function renderList() {
+      const q = search.value.toLowerCase().trim();
+      list.replaceChildren();
+      for (const entry of recent) {
+        const name = entry.project || entry.name;
+        if (![name, entry.cwd].join(" ").toLowerCase().includes(q)) continue;
+        const b = document.createElement("button");
+        b.className = "recentRow";
+        const date = new Date(entry.updatedAt * 1000);
+        const days = Math.round(
+          (new Date().setHours(0, 0, 0, 0) - date.setHours(0, 0, 0, 0)) /
+            86400000,
+        );
+        const label = !entry.updatedAt
+          ? ""
+          : days === 0
+            ? "Dzisiaj"
+            : days === 1
+              ? "Wczoraj"
+              : date.toLocaleDateString("pl-PL");
+        b.innerHTML =
+          "<strong>" +
+          esc(name) +
+          "</strong><time>" +
+          label +
+          "</time><small>" +
+          esc(entry.cwd) +
+          "</small>";
+        b.onclick = async () => {
+          if (list.inert) return;
+          list.inert = true;
+          try {
+            const r = await api({ op: "selectProject", cwd: entry.cwd });
+            if (!list.isConnected || !modal.open) return;
+            modal.close();
+            project = r.project;
+            previousViewReset();
+            await load();
+          } catch (err) {
+            list.inert = false;
+            fail(err);
+          }
+        };
+        list.append(b);
+      }
+      if (!list.children.length)
+        list.textContent = q
+          ? "Brak wyników."
+          : "Brak lokalnych projektów w historii Codexa.";
+    }
+    search.oninput = renderList;
+    search.onkeydown = (e) => {
+      if (e.key === "Enter") list.querySelector("button")?.click();
+    };
+    renderList();
+  } catch (e) {
+    if (list.isConnected)
+      list.textContent =
+        "Historia Codexa jest niedostępna. Możesz dodać folder ręcznie.";
+  }
+}
 function cloudLink(id) {
   return /^task_[a-zA-Z0-9_-]+$/.test(id)
     ? '<a target="_blank" rel="noopener" href="https://chatgpt.com/codex/tasks/' +

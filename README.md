@@ -1,4 +1,4 @@
-# Kanban GameDev · 0.5.0
+# Kanban GameDev · 0.6.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
@@ -24,10 +24,19 @@ Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie
 Potrzebujesz [Node.js 24 LTS](https://nodejs.org/), zalogowanego [Codex CLI](https://developers.openai.com/codex/cli/) z poleceniem `codex plugin` oraz Git, jeśli chcesz tworzyć worktree.
 
 1. Rozpakuj ZIP do stałego folderu i uruchom **Install.cmd**.
-2. Uruchom Codexa ponownie. Otwórz repo gry i wpisz w nowej rozmowie **„Użyj game-tasks. Pokaż tablicę Game dla bieżącego folderu projektu”**.
+2. Uruchom Codexa ponownie. Otwórz repo gry i wpisz w nowej rozmowie **„Użyj game-tasks. Pokaż tablicę dla bieżącego folderu projektu”**.
 3. Jeśli w Codexie nie widzisz tablicy lub przycisk Start nie działa, uruchom **Board.cmd**. [Widok w przeglądarce](http://127.0.0.1:47631) korzysta z tej samej lokalnej bazy.
 
-**Folder gry wybierasz raz.** Przy **+ Projekt** podaj nazwę i pełną ścieżkę. W istniejącym projekcie kliknij **⚙** obok nazwy. Jeśli Codex wcześniej powiązał folder, niczego nie musisz ustawiać. Start i kolejka poproszą o ścieżkę tylko wtedy, gdy jej brakuje lub katalog jest niedostępny.
+## Jak wybrać projekt z Codexa?
+
+Kliknij **+ Projekt** i wybierz grę z listy albo wpisz część nazwy lub ścieżki i naciśnij Enter. Istniejąca tablica otworzy się razem z kartami. Nowa powstanie po kliknięciu. Przy identycznych nazwach folderów kolejna tablica dostanie numer.
+
+<img src="docs/images/recent.png" width="510" alt="Wyszukiwanie w ostatnich projektach Codexa na przykładowych danych">
+
+- **Skąd ta lista?** Kanban pobiera do 60 projektów z maksymalnie 1000 ostatnich lokalnych wątków bieżącego konta. Pomija niedostępne katalogi. Nazwy pochodzą z folderów lub powiązanych tablic i mogą różnić się od nazw w menu Codexa.
+- **Worktree** tej samej gry prowadzą do tablicy głównego repo. Osobne katalogi z `project.godot` mają własne tablice.
+- **Powrót do pracy.** Przeglądarka pamięta ostatnią tablicę. Folder przekazany przez Codexa lub przeciągnięty na Board.cmd ma pierwszeństwo.
+- **Brakuje gry?** Kliknij **+ Inny folder** i wpisz ścieżkę. Ustawienia istniejącej tablicy otworzysz przez **⚙**.
 
 ## Jak uruchomić zadanie
 
