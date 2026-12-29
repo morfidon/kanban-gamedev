@@ -19,3 +19,52 @@ function panel(name, body) {
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
+async function change(action, t, data = {}) {
+  const r = await api({
+    action,
+    agent: "Ty",
+    id: t?.id,
+    version: t?.history.length,
+    ...data,
+  });
+  await load();
+  return r;
+}
+function inbox() {
+  const items = tasks.filter((t) => t.status === "Inbox");
+  panel(
+    "Inbox",
+    items
+      .map(
+        (
+          t,
+        ) => `<section><small>#${t.id} · ${esc(t.area)} · ${t.confidence ?? "—"}% pewności</small>
+ <strong>${esc(t.title)}</strong><p>${esc(t.details)}</p>
+ <small>Wpływ ${esc(t.impact)} · ryzyko ${esc(t.risk)} · trudność ${t.difficulty}/10</small>
+ <p>${esc(
+   t.history
+     .filter((h) => h.action === "comment")
+     .map((h) => h.note)
+     .join("\n"),
+ )}</p>${link(t.thread)}
+ <footer data-card="${t.id}"><button data-act="reject">Odrzuć</button><button data-act="comment">Omów</button><button class="primary" data-act="accept">Akceptuj</button></footer></section><hr>`,
+      )
+      .join("") || "Brak nowych propozycji.",
+  );
+  for (const el of modal.querySelectorAll("[data-act]"))
+    el.onclick = async () => {
+      const t = tasks.find((x) => x.id === +el.parentNode.dataset.card);
+      let note = "";
+      if (el.dataset.act === "comment") {
+        note = prompt("Pytanie lub uwaga do propozycji")?.trim();
+        if (!note) return;
+      }
+      try {
+        await change(el.dataset.act, t, { note });
+        inbox();
+      } catch (e) {
+        fail(e);
+      }
+    };
+}
+addPanel("Inbox", inbox);

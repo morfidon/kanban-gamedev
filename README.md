@@ -102,3 +102,7 @@ Sprawdzono lokalny interfejs WWW, rezerwacje MCP, tworzenie worktree w Git i pob
 ### 1. Agenci
 
 Pobierz [ai-agent-gamedev](https://github.com/morfidon/ai-agent-gamedev) obok tego repo albo ustaw `GAME_AGENTS` na pełną ścieżkę do zaufanej kopii i uruchom tablicę ponownie. W formularzu Start wybierz recenzenta lub workflow. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy. Lista pochodzi z lokalnych plików Markdown. Workflow dołącza instrukcje agentów wymienionych po identyfikatorze.
+
+### 2. Inbox
+
+„Sprawdź przekazywanie rudy z pociągu do huty. Dodaj do Inbox tylko problemy z dowodami”. Przeczytaj ocenę agenta i dodaj uwagę przez **Omów**, zaakceptuj do kolejki lub odrzuć. Pewność to szacunek agenta. Powtarzające się tytuły są odrzucane po normalizacji. Raport z przycisku Start importuje do 20 poprawnych wierszy INBOX.

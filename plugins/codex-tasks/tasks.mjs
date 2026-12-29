@@ -47,6 +47,10 @@ const html = readFileSync(
 const uri = "ui://codex-tasks/board-v31";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
+  "suggest",
+  "accept",
+  "reject",
+  "comment",
   "add",
   "claim",
   "note",
@@ -96,7 +100,30 @@ function run(a = {}) {
     let t = find(id),
       key;
     if (action) {
-      if (action === "add") {
+      if (action === "add" || action === "suggest") {
+        const suggestion = action === "suggest";
+        if (suggestion) {
+          const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+          check(
+            !tasks.some(
+              (x) => x.status !== "Rejected" && norm(x.title) === norm(title),
+            ),
+            "Propozycja już istnieje",
+          );
+          check(
+            details.trim() &&
+              Number.isInteger(a.confidence) &&
+              a.confidence >= 0 &&
+              a.confidence <= 100 &&
+              Number.isInteger(a.difficulty) &&
+              a.difficulty >= 1 &&
+              a.difficulty <= 10 &&
+              [a.impact, a.risk].every((v) =>
+                ["low", "medium", "high"].includes(v),
+              ),
+            "Podaj dowody i ocenę propozycji",
+          );
+        }
         check(
           title.trim() && Array.isArray(depends) && depends.every(find),
           "Podaj tytuł i istniejące zależności",
@@ -108,7 +135,16 @@ function run(a = {}) {
           details,
           priority,
           depends,
-          status: names[0],
+          status: suggestion ? "Inbox" : names[0],
+          ...(suggestion
+            ? {
+                risk: a.risk,
+                impact: a.impact,
+                difficulty: a.difficulty,
+                confidence: a.confidence,
+                thread,
+              }
+            : {}),
           history: [],
         };
         tasks.push(t);
@@ -127,6 +163,19 @@ function run(a = {}) {
         check(
           t.history.length === a.version,
           "Karta zmieniona. Odśwież widok.",
+        );
+      if (["accept", "reject", "comment"].includes(action)) {
+        check(t.status === "Inbox", "Propozycja już rozpatrzona");
+        if (action === "accept") {
+          t.status = names[0];
+          delete t.thread;
+        }
+        if (action === "reject") t.status = "Rejected";
+      }
+      if (["reopen", "edit"].includes(action))
+        check(
+          !["Inbox", "Rejected"].includes(t.status),
+          "Najpierw zaakceptuj propozycję",
         );
       if (action === "claim") {
         check(
@@ -222,7 +271,7 @@ const tools = [
   {
     name: "task",
     description:
-      "add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
+      "suggest to Inbox with details containing evidence and steps, risk/impact low|medium|high, confidence 0-100 and difficulty 1-10. Only accept or reject at user request. add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
     inputSchema: {
       type: "object",
       required: ["action"],
@@ -233,6 +282,10 @@ const tools = [
         title: str,
         area: str,
         priority: int,
+        risk: str,
+        impact: str,
+        confidence: int,
+        difficulty: int,
         details: str,
         depends: { type: "array", items: int },
         thread: str,

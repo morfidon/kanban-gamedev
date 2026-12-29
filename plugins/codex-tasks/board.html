@@ -392,6 +392,8 @@
       previous = state;
       $("#error").textContent = "";
       tasks = r.tasks;
+      $("#panels button").textContent =
+        "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
       studioDraw(r);
       $("#projects").innerHTML = [...new Set([project, ...r.projects])]
         .map((x) => "<option>" + esc(x) + "</option>")
@@ -406,7 +408,7 @@
       $("#stats").textContent =
         tasks.filter((t) => t.status === "Completed").length +
         " z " +
-        tasks.length +
+        tasks.filter((t) => !["Inbox", "Rejected"].includes(t.status)).length +
         " ukończonych";
       render();
     }

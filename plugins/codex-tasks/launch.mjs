@@ -124,7 +124,41 @@ export async function launch(a, run, open = connect) {
     if (ended) return;
     ended = true;
     try {
-      if (claim) run({ ...claim, action, note });
+      if (claim) {
+        run({ ...claim, action, note });
+        if (action !== "block")
+          for (const line of note
+            .split("\n")
+            .filter((x) => x.startsWith("INBOX "))
+            .slice(0, 20)) {
+            try {
+              const {
+                title,
+                details,
+                area,
+                risk,
+                impact,
+                confidence,
+                difficulty,
+              } = JSON.parse(line.slice(6));
+              run({
+                action: "suggest",
+                project: a.project,
+                agent: claim.agent,
+                thread: claim.thread,
+                title,
+                details,
+                area,
+                risk,
+                impact,
+                confidence,
+                difficulty,
+              });
+            } catch (e) {
+              console.error(e.message);
+            }
+          }
+      }
     } catch (e) {
       console.error(e.message);
     }
@@ -175,7 +209,7 @@ export async function launch(a, run, open = connect) {
       agent,
       note: [folder, branch, head].filter(Boolean).join(" · "),
     });
-    claim = { project, id, key, agent };
+    claim = { project, id, key, agent, thread: thread.id };
     let last = "",
       issue = "";
     let goalState,
@@ -227,6 +261,7 @@ export async function launch(a, run, open = connect) {
     });
     const text = [
       a.review,
+      'W raporcie po statusie dodaj tylko potwierdzone propozycje spoza zakresu, każdą jako pojedynczą linię INBOX {"title":"problem","area":"UI","details":"dowód, plik, kroki naprawy i test","confidence":90,"impact":"high","risk":"low","difficulty":2}. Skala low/medium/high, pewność 0–100, trudność 1–10. Nie wymyślaj wyników.',
       (a.review ? "Przeprowadź audyt dla zadania #" : "Zrealizuj zadanie #") +
         id +
         " w projekcie " +
