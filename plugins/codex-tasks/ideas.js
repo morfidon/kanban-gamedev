@@ -93,14 +93,11 @@ function paintIdeas() {
       .filter((t) => [t.title, t.area].join(" ").toLowerCase().includes(q))
       .sort((a, b) => b.id - a.id)
       .slice(0, 3);
-  const grouped = categories
-    .map((area) => [
-      area,
-      list
-        .filter((t) => t.area === area)
-        .sort((a, b) => Number(!!b.star) - Number(!!a.star) || b.id - a.id),
-    ])
-    .filter((x) => x[1].length);
+  const buckets = new Map(categories.map((c) => [c, []]));
+  for (const row of list) buckets.get(row.area)?.push(row);
+  const grouped = [...buckets].filter(([, rows]) => rows.length);
+  for (const [, rows] of grouped)
+    rows.sort((a, b) => Number(!!b.star) - Number(!!a.star) || b.id - a.id);
   patchList(
     $("#ideaGroups"),
     grouped

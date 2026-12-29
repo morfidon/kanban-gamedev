@@ -56,6 +56,31 @@ function nodeKey(el) {
   const d = el.dataset;
   return el.tagName + ":" + (d.id ?? d.i ?? d.group ?? d.lane ?? d.area ?? "");
 }
+const watchVisibility = window.IntersectionObserver
+  ? new IntersectionObserver(
+      (entries) => {
+        for (const item of entries)
+          item.target.toggleAttribute("data-out", !item.isIntersecting);
+      },
+      { rootMargin: "80px" },
+    )
+  : null;
+const observed = new Set();
+function observeCards() {
+  if (!watchVisibility) return;
+  for (const el of observed)
+    if (!el.isConnected) {
+      watchVisibility.unobserve(el);
+      observed.delete(el);
+    }
+  for (const el of document.querySelectorAll(
+    "main article,#ideaGroups .thought",
+  ))
+    if (!observed.has(el)) {
+      observed.add(el);
+      watchVisibility.observe(el);
+    }
+}
 function patchList(root, markup) {
   if (root.lastMarkup === markup && !root.querySelector("input")) return;
   root.lastMarkup = markup;
@@ -93,7 +118,8 @@ function patchList(root, markup) {
         if (el.data !== next.data) el.data = next.data;
       } else {
         for (const a of [...el.attributes])
-          if (!next.hasAttribute(a.name)) el.removeAttribute(a.name);
+          if (a.name !== "data-out" && !next.hasAttribute(a.name))
+            el.removeAttribute(a.name);
         for (const a of next.attributes)
           if (el.getAttribute(a.name) !== a.value)
             el.setAttribute(a.name, a.value);
@@ -109,12 +135,14 @@ function patchList(root, markup) {
       if (!keep.has(el) && el.parentNode === host) el.remove();
   }
   sync(root, template.content);
+  observeCards();
 }
 function frame() {
   const map = new Map();
   for (const el of document.querySelectorAll(
     "main article,#ideaGroups .thought",
   )) {
+    if (el.hasAttribute("data-out")) continue;
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) continue;
     map.set(+(el.dataset.id || el.dataset.i), {

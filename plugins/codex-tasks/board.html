@@ -994,9 +994,14 @@
       content-visibility: auto;
       contain-intrinsic-block-size: auto 155px;
     }
-    main.large [data-lane="To Do"] article {
+    main.large article:not(:focus-within) {
       content-visibility: auto;
       contain-intrinsic-block-size: auto 86px;
+    }
+    article[data-out]::before,
+    article[data-out]::after,
+    .thought[data-out] .sorting::before {
+      animation-play-state: paused !important;
     }
   </style>
   <header>
@@ -1176,6 +1181,53 @@
         tag: r.headers.get("X-Board-Version"),
       };
     }
+    // A note cannot move the card or affect dependencies. Keep filters and
+    // history-sensitive queries on the normal reconciliation path.
+    function updateNotes(data) {
+      if (
+        !data.tasks.length ||
+        data.locked ||
+        away ||
+        $("#query").value ||
+        snapshot.project !== project ||
+        lastDay !== new Date().toLocaleDateString("pl") ||
+        JSON.stringify(data.projects) !== JSON.stringify(snapshot.projects)
+      )
+        return false;
+      const patches = [];
+      for (const t of data.tasks) {
+        const index = tasks.findIndex((x) => x.id === t.id),
+          old = tasks[index];
+        if (
+          !old ||
+          old.status !== "In Progress" ||
+          t.status !== old.status ||
+          t.cloudId !== old.cloudId ||
+          t.history.length <= old.history.length ||
+          !t.history.slice(old.history.length).every((h) => h.action === "note")
+        )
+          return false;
+        patches.push({ index, t, old });
+      }
+      for (const { old, index, t } of patches) {
+        tasks[index] = t;
+        snapshot.tasks[snapshot.tasks.indexOf(old)] = t;
+        const el = $('main article[data-id="' + t.id + '"]');
+        if (!el) continue;
+        el.querySelector("aside + small")?.remove();
+        el.querySelector(".activity")?.remove();
+        el.querySelector("aside").insertAdjacentHTML(
+          "afterend",
+          progressCard(t),
+        );
+        if (!el.hasAttribute("data-out")) {
+          fadeIn(el.querySelector(".activity"));
+          if (t.changed !== old.changed) fadeIn(el.querySelector(".fileCount"));
+        }
+      }
+      Object.assign(snapshot, { ...data, tasks: snapshot.tasks });
+      return true;
+    }
     async function load() {
       const n = ++epoch;
       try {
@@ -1187,6 +1239,10 @@
           if (!data && lastDay === new Date().toLocaleDateString("pl")) {
             updateClocks();
             summarize(snapshot.tasks);
+            return;
+          }
+          if (data?.delta && updateNotes(data)) {
+            cachedTag = tag;
             return;
           }
           if (data?.delta) {
