@@ -1,0 +1,29 @@
+name: Board performance
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LIVE: "1"
+      BUDGET: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts playwright-core@1.66.1
+      - run: ./node_modules/.bin/playwright-core install --with-deps chromium
+      - run: node tests/migrate.mjs
+      - run: node tests/flow.mjs
+      - run: node tests/scale.mjs
+      - run: STRESS=1 node tests/writes.mjs
+      - run: STRESS=1 SOAK=quick node tests/scale.mjs
