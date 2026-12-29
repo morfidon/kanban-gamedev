@@ -164,6 +164,29 @@
     summary {
       cursor: pointer;
     }
+    .flag {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0;
+      font-weight: 600;
+    }
+    .flag input {
+      width: 17px;
+      height: 17px;
+      accent-color: #75edbe;
+      margin: 0;
+    }
+    .options {
+      padding: 8px 12px;
+      border: 1px solid #405062;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .options small {
+      display: block;
+      margin-left: 25px;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -358,9 +381,9 @@
         esc(t.title) +
         "</h2><p>" +
         esc(t.details) +
-        '</p><form><label>Folder gry lub worktree<input id="cwd" required placeholder="D:\\Gry\\Projekt" value="' +
+        '</p><form><label>Folder projektu<input id="cwd" required placeholder="D:\\Gry\\Projekt" value="' +
         esc(pref.cwd) +
-        '"></label><label>Model<select id="model"><option>Łączenie z Codexem…</option></select></label><label>Thinking · poziom rozumowania<select id="effort"></select></label><label>Dodatkowy prompt tylko dla tego wątku<textarea id="extra" rows="3" placeholder="Np. skup się na wersji na Steam Deck."></textarea></label><p><small>Agent może edytować pliki w wybranym folderze. Do równoległych zmian użyj osobnych worktree.</small></p><footer><button type="button" id="cancel">Anuluj</button><button id="go" class="primary" disabled>Uruchom wątek</button></footer><p id="warning" role="alert"></p></form>';
+        '"></label><div class="options"><label class="flag"><input type="checkbox" id="worktree">Osobny Git worktree</label><small>Nowa gałąź z HEAD, bez lokalnych zmian.</small><label class="flag"><input type="checkbox" id="persistent">Persistent mode</label><small>Codex kontynuuje realizację celu między turami. Może zużyć więcej limitu.</small></div><label>Model<select id="model"><option>Łączenie z Codexem…</option></select></label><label>Thinking · poziom rozumowania<select id="effort"></select></label><label>Dodatkowy prompt tylko dla tego wątku<textarea id="extra" rows="3" placeholder="Np. skup się na wersji na Steam Deck."></textarea></label><p><small>Sprawdź folder przed uruchomieniem. Agent może zmieniać pliki.</small></p><footer><button type="button" id="cancel">Anuluj</button><button id="go" class="primary" disabled>Uruchom wątek</button></footer><p id="warning" role="alert"></p></form>';
       modal.showModal();
       const go = $("#go"),
         model = $("#model"),
@@ -369,8 +392,9 @@
       $("#cancel").onclick = () => modal.close();
       form.onsubmit = (e) => e.preventDefault();
       try {
-        const { models } = await api({ op: "models" });
+        const { models, cwd } = await api({ op: "models" });
         if (!go.isConnected) return;
+        if (cwd && $("#cwd").value === (pref.cwd || "")) $("#cwd").value = cwd;
         const selected =
           models.find((m) => m.id === pref.model) ||
           models.find((m) =>
@@ -419,6 +443,8 @@
             const r = await api({
               ...opts,
               op: "start",
+              worktree: $("#worktree").checked,
+              persistent: $("#persistent").checked,
               id: t.id,
               version: t.history.length,
               extra: $("#extra").value,
@@ -429,6 +455,11 @@
             modal.innerHTML =
               "<h2>Wątek uruchomiony</h2><p>" +
               esc(t.title) +
+              "</p>" +
+              "<p>" +
+              esc(r.folder) +
+              "<br>" +
+              esc(r.branch) +
               "</p>" +
               link(r.thread) +
               '<hr><button id="close">Wróć do tablicy</button>';

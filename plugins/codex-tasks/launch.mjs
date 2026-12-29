@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { statSync, realpathSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { directory, checkout } from "./project.mjs";
 
 export function connect(executable = null) {
   const win = process.platform === "win32";
@@ -90,7 +89,7 @@ export function connect(executable = null) {
     listen: (fn) => (listener = fn),
     async init() {
       await call("initialize", {
-        clientInfo: { name: "kanban_gamedev", version: "0.2.0" },
+        clientInfo: { name: "kanban_gamedev", version: "0.3.0" },
       });
       write({ method: "initialized" });
     },
@@ -117,6 +116,7 @@ async function catalog(c) {
 }
 export async function launch(a, run, open = connect) {
   const c = open();
+  let workspace;
   let claim,
     ended = false,
     started = false;
@@ -135,23 +135,36 @@ export async function launch(a, run, open = connect) {
     const models = await catalog(c);
     if (a.op === "models") return { models };
     const { project, id, version, cwd, model, effort, extra = "" } = a;
-    if (!isAbsolute(cwd) || !statSync(cwd).isDirectory())
-      throw Error("Wybierz istniejący folder gry");
-    const folder = realpathSync(cwd);
+    const base = directory(cwd);
     const m = models.find((x) => x.id === model);
     if (!m || (effort && !m.efforts.includes(effort)))
       throw Error("Niedostępny model lub poziom myślenia");
-    const task = run({ project }).tasks.find((x) => x.id === id);
+    const tasks = run({ project }).tasks;
+    const task = tasks.find((x) => x.id === id);
     if (!task || task.status !== "To Do" || task.history.length !== version)
       throw Error("Karta zmieniona. Odśwież tablicę.");
+    if (
+      task.depends?.some(
+        (i) => tasks.find((x) => x.id === i)?.status !== "Completed",
+      )
+    )
+      throw Error("Zadanie czeka na zależności");
+    const persistent = a.persistent === true;
+    workspace = a.worktree === true ? checkout(base, id) : { folder: base };
+    const { folder, branch, head } = workspace;
     const { thread } = await c.call("thread/start", {
       cwd: folder,
+      ...(effort ? { config: { model_reasoning_effort: effort } } : {}),
       model,
       ephemeral: false,
       approvalPolicy: "on-request",
       sandbox: "workspace-write",
     });
-    const agent = m.label + " · " + (effort || "auto");
+    const agent =
+      m.label +
+      " · " +
+      (effort || "auto") +
+      (persistent ? " · Persistent" : "");
     const { key } = run({
       project,
       id,
@@ -159,30 +172,56 @@ export async function launch(a, run, open = connect) {
       action: "claim",
       thread: thread.id,
       agent,
-      note: folder,
+      note: [folder, branch, head].filter(Boolean).join(" · "),
     });
     claim = { project, id, key, agent };
     let last = "",
       issue = "";
+    let goalState,
+      running = false,
+      finished = false;
+    function finish() {
+      if (ended || !finished || (persistent && goalState === "active")) return;
+      if (persistent && goalState !== "complete")
+        return end("block", "Persistent · " + goalState + "\n" + last);
+      const status = last.trim().match(/^(DONE|REVIEW|BLOCKED)\s*\n([\s\S]+)/);
+      end(
+        status
+          ? { DONE: "complete", REVIEW: "review", BLOCKED: "block" }[status[1]]
+          : "review",
+        status?.[2].trim() || last.trim() || "Sprawdź wynik w wątku.",
+      );
+    }
     c.listen(({ method, params: r }) => {
       if (method === "disconnect") return end("block", r.message);
       if (r.threadId && r.threadId !== thread.id) return;
+      if (method === "turn/started") {
+        running = true;
+        finished = false;
+        last = "";
+      }
+      if (persistent && method === "thread/goal/cleared")
+        return end("block", "Cel usunięty");
+      if (persistent && method === "thread/goal/updated") {
+        goalState = r.goal.status;
+        if (
+          !running &&
+          ["blocked", "paused", "usageLimited", "budgetLimited"].includes(
+            goalState,
+          )
+        )
+          return end("block", "Persistent · " + goalState);
+        finish();
+      }
       if (method === "approval") issue = r.message;
       if (method === "item/completed" && r.item.type === "agentMessage")
         last = r.item.text;
       if (method === "turn/completed") {
         if (issue || r.turn.status !== "completed")
           return end("block", issue || r.turn.error?.message || r.turn.status);
-        const status = last
-          .trim()
-          .match(/^(DONE|REVIEW|BLOCKED)\s*\n([\s\S]+)/);
-        const action = status
-          ? { DONE: "complete", REVIEW: "review", BLOCKED: "block" }[status[1]]
-          : "review";
-        end(
-          action,
-          status?.[2].trim() || last.trim() || "Sprawdź wynik w wątku.",
-        );
+        running = false;
+        finished = true;
+        finish();
       }
     });
     const text = [
@@ -202,16 +241,36 @@ export async function launch(a, run, open = connect) {
     ]
       .filter(Boolean)
       .join("\n\n");
-    await c.call("turn/start", {
-      threadId: thread.id,
-      model,
-      ...(effort ? { effort } : {}),
-      input: [{ type: "text", text, text_elements: [] }],
-    });
+    if (persistent) {
+      goalState = "active";
+      const result = await c.call("thread/goal/set", {
+        threadId: thread.id,
+        objective: text,
+        status: "active",
+        origin: "user",
+      });
+      if (!result.goal || result.goal.status !== "active")
+        throw Error("Nie udało się aktywować celu Codexa.");
+    }
+    if (!running && !finished && !ended)
+      await c.call("turn/start", {
+        threadId: thread.id,
+        model,
+        ...(effort ? { effort } : {}),
+        input: [{ type: "text", text, text_elements: [] }],
+      });
     started = true;
-    return { thread: thread.id };
+    return { thread: thread.id, folder, branch };
   } catch (e) {
     end("block", e.message);
+    if (workspace?.branch)
+      throw Error(
+        e.message +
+          " · Utworzono " +
+          workspace.branch +
+          " w " +
+          workspace.folder,
+      );
     throw e;
   } finally {
     if (!started && !ended) c.close();

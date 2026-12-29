@@ -1,3 +1,4 @@
+import { directory } from "./project.mjs";
 import { launch } from "./launch.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -13,8 +14,30 @@ const db = new DatabaseSync(join(dir, "tasks.db"));
 db.exec(
   "PRAGMA busy_timeout=8000; CREATE TABLE IF NOT EXISTS boards(project TEXT PRIMARY KEY, data TEXT NOT NULL)",
 );
+db.exec(
+  "CREATE TABLE IF NOT EXISTS folders(project TEXT PRIMARY KEY, cwd TEXT NOT NULL)",
+);
+function remember(project, cwd, override = false) {
+  const folder = directory(cwd);
+  db.prepare(
+    override
+      ? "INSERT OR REPLACE INTO folders VALUES (?,?)"
+      : "INSERT OR IGNORE INTO folders VALUES (?,?)",
+  ).run(project, folder);
+}
+function folderFor(project) {
+  return (
+    db.prepare("SELECT cwd FROM folders WHERE project=?").get(project)?.cwd ||
+    ""
+  );
+}
+async function start(a) {
+  const result = await launch(a, run);
+  if (a.op === "start") remember(a.project, a.cwd, true);
+  return { ...result, cwd: folderFor(a.project) };
+}
 const html = readFileSync(new URL("./board.html", import.meta.url), "utf8");
-const uri = "ui://codex-tasks/board-v2";
+const uri = "ui://codex-tasks/board-v3";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
   "add",
@@ -61,6 +84,7 @@ function run(a = {}) {
       db.prepare("SELECT data FROM boards WHERE project=?").get(project)
         ?.data || "[]",
     );
+    if (a.cwd && !action) remember(project, a.cwd);
     const find = (i) => tasks.find((t) => t.id === i);
     let t = find(id),
       key;
@@ -163,6 +187,7 @@ function run(a = {}) {
     return {
       project,
       projects,
+      cwd: folderFor(project),
       selected: t?.id,
       key,
       tasks: tasks
@@ -179,8 +204,9 @@ const str = { type: "string" },
 const tools = [
   {
     name: "board",
-    description: "Show shared game tasks and thread history. Default Game.",
-    inputSchema: { type: "object", properties: { project: str } },
+    description:
+      "Show shared game tasks and thread history. Default Game. Pass cwd as the absolute current game project directory on first use to bind this board.",
+    inputSchema: { type: "object", properties: { project: str, cwd: str } },
     _meta: {
       ui: { resourceUri: uri },
       "openai/ui": { entrypoints: [{ type: "global" }] },
@@ -234,6 +260,8 @@ const launcher = {
       model: str,
       effort: str,
       extra: str,
+      worktree: { type: "boolean" },
+      persistent: { type: "boolean" },
     },
     required: ["op"],
   },
@@ -246,7 +274,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.2.0" },
+        serverInfo: { name: "codex-tasks", version: "0.3.0" },
       };
     case "ping":
       return {};
@@ -268,10 +296,13 @@ async function rpc({ method, params: p }) {
         );
         const r =
           p.name === launcher.name
-            ? await launch(p.arguments, run)
+            ? await start(p.arguments)
             : run(
                 p.name !== "task"
-                  ? { project: p.arguments?.project }
+                  ? {
+                      project: p.arguments?.project,
+                      cwd: p.name === "board" ? p.arguments?.cwd : undefined,
+                    }
                   : p.arguments,
               );
         return {
@@ -286,6 +317,9 @@ async function rpc({ method, params: p }) {
   }
 }
 if (process.argv.includes("--web")) {
+  const target = process.argv[process.argv.indexOf("--web") + 1];
+
+  if (target) remember("Game", target, true);
   const host = "127.0.0.1:47631";
   createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -310,7 +344,7 @@ if (process.argv.includes("--web")) {
       }
       res.setHeader("Content-Type", "application/json");
       const a = JSON.parse(body);
-      res.end(JSON.stringify(a.op ? await launch(a, run) : run(a)));
+      res.end(JSON.stringify(a.op ? await start(a) : run(a)));
     } catch (e) {
       res.writeHead(400);
       res.end(e.message);

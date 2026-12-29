@@ -35,6 +35,12 @@ try {
     b = client(),
     thread = randomUUID();
   assert.equal((await a({}, "initialize")).serverInfo.name, "codex-tasks");
+  assert.equal(
+    (await a({ cwd: process.cwd() })).cwd,
+    realpathSync(process.cwd()),
+  );
+  assert.equal((await b({})).cwd, realpathSync(process.cwd()));
+  assert.equal((await b({ project: "Other" })).cwd, "");
   const board = (await a({}, "tools/list")).tools[0];
   assert.equal(board._meta["openai/ui"].entrypoints[0].type, "global");
   assert.match(
@@ -122,3 +128,50 @@ assert.equal(events[1].action, "complete");
 assert.equal(events[1].key, "private");
 assert.equal(events[1].note, "Test OK");
 console.log("PASS mock Codex thread, model validation and status");
+
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync, readFileSync, realpathSync } from "node:fs";
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "game test ")));
+try {
+  const repo = join(tmp, "factory");
+  const cwd = join(repo, "game");
+  mkdirSync(cwd, { recursive: true });
+  const git = (path, ...args) =>
+    execFileSync("git", ["-C", path, ...args], { encoding: "utf8" }).trim();
+  git(repo, "init", "-b", "feature");
+  const file = join(cwd, "project.godot");
+  writeFileSync(file, "saved");
+  git(repo, "add", ".");
+  git(
+    repo,
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "-qm",
+    "fixture",
+  );
+  writeFileSync(file, "local");
+  events.length = 0;
+  const job = await launch(
+    { ...args, cwd, worktree: true, persistent: true },
+    run,
+    mock,
+  );
+  assert.match(job.branch, /^kanban\/task-1-/);
+  assert.equal(git(job.folder, "branch", "--show-current"), job.branch);
+  assert.equal(git(repo, "branch", "--show-current"), "feature");
+  assert.equal(
+    readFileSync(join(job.folder, "project.godot"), "utf8"),
+    "saved",
+  );
+  assert.equal(readFileSync(file, "utf8"), "local");
+  for (let i = 0; i < 100 && events.length < 2; i++)
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(events[1].action, "complete");
+  assert.equal(events[1].note, "Test OK");
+  console.log("PASS real isolated Git checkout and simulated multi-turn goal");
+} finally {
+  rmSync(tmp, { recursive: true, force: true });
+}
