@@ -1,10 +1,36 @@
-# Kanban GameDev · 0.9.0
+# Kanban GameDev · 0.10.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
 [**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Pomysły](#pomysły-i-burza-mózgów) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
+
+## 0.10.0 · Czytelność i wydajność
+
+- Zamknięcie panelu zachowuje szkic w pamięci otwartej karty przeglądarki. Dotyczy m.in. zadania, pomysłu w edycji, dodatkowego promptu, decyzji, pomiaru i opisu playtestu. Ponowne otwarcie tego samego formularza przywraca tekst, jeśli wersja źródłowa jest nadal aktualna. Przeładowanie strony usuwa szkice paneli. Plik dołącz ponownie.
+- Przy dodawaniu zadania domyślny obszar pochodzi z bieżącego filtra lub ostatnio zapisanego zadania. Podwójne zgłoszenie identycznego aktywnego zadania wskazuje numer istniejącej karty.
+- Agent wybierający dowolne zadanie omija konflikty plików. Zwolnienie czynnej rezerwacji wymaga aktualnej wersji karty. Odczyt MCP nadal zawiera pełną historię.
+- W widoku WWW zwinięte grupy Completed tworzą karty dopiero po rozwinięciu. Gdy stan się nie zmienił, serwer odpowiada HTTP 204. Po zmianie pobierana jest pełna tablica.
+
+<details>
+<summary>Pomiary w Chromium i sposób powtórzenia testu</summary>
+
+Mediany z trzech uruchomień tego samego testu na Linuksie. Baza testowa zawierała 500 zadań To Do, 1000 pomysłów i 10 000 ukończonych zadań ze starszych dni. Czas otwarcia mierzono do wykrycia pierwszej widocznej kolumny. Dla odświeżania i filtrowania każde uruchomienie zawierało pięć pomiarów.
+
+| Pomiar | 0.9.0 | 0.10.0 |
+|---|---:|---:|
+| Otwarcie tablicy | 1506 ms | 505 ms |
+| Odświeżenie bez zmian | 416 ms | 16 ms |
+| Filtrowanie | 208 ms | 52 ms |
+| Rozmiar treści odpowiedzi bez zmian | 4 355 785 B | 0 B |
+| Elementy article po otwarciu | 10 500 | 500 |
+
+W osobnym teście 9600 kolejnych odświeżeń po filtrowaniu liczba elementów DOM wynosiła 1111 na początku i na końcu. Po wymuszonym odśmiecaniu zajętość sterty JS wzrosła o ok. 52 kB. Test był przyspieszony. Wyniki dotyczą tej próbki, zależą od sprzętu i nie obejmują natywnej aplikacji Codex.
+
+Do testów WWW zamknij Board.cmd, zainstaluj lokalnie playwright-core oraz Chromium i ustaw CHROMIUM_PATH na ścieżkę przeglądarki. Uruchom `node tests/flow.mjs` i `node tests/scale.mjs`. Zmienna środowiskowa `SOAK=1` włącza dodatkowe 9600 cykli. Testy tworzą osobne bazy tymczasowe.
+
+</details>
 
 ## Ruch kart i powrót do tablicy
 
@@ -132,6 +158,7 @@ Oba zadania zaczynają od tego samego commita, jeśli między startami nie zmien
 
 | Klawisz | Działanie |
 |---|---|
+| `F2` | Zmień tytuł zaznaczonej karty To Do |
 | `Ctrl + K` lub `⌘ + K` | Znajdź polecenie, projekt lub kartę |
 | `Ctrl + Z` lub `⌘ + Z` | Cofnij ostatnią obsługiwaną zmianę |
 | `F` | Tryb skupienia |
