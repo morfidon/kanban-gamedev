@@ -1,10 +1,26 @@
-# Kanban GameDev · 0.7.0
+# Kanban GameDev · 0.8.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
 [**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Pomysły](#pomysły-i-burza-mózgów) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
+
+## Codzienna praca
+
+**Ctrl + K** wyszukuje polecenia, zapisane projekty, zadania i pomysły. Menu z lewej możesz zwinąć do ikon. Na telefonie przewijaj je w poziomie. Szczegóły otwierają się z prawej. W **Ustawieniach** znajdziesz widok kompaktowy, automatyczną kategoryzację i dźwięk nowych alertów (domyślnie wyłączony). Preferencje widoku i filtry są lokalne dla projektu.
+
+**F** zostawia szybkie dodawanie pomysłów, alerty, trwające prace i najwyżej trzy gotowe zadania według priorytetu, bez konfliktów i audytów. Tryb skupienia pomija filtry tablicy. Wróć przez **F** lub **Esc**.
+
+![Tryb skupienia na testowym projekcie](docs/images/focus.png)
+
+**Wymaga Twojej uwagi** pojawia się przy blokadach, Review i konfliktach plików. Kliknij alert, żeby otworzyć kartę. W **Agenci** znajdziesz też odnośniki do wątków. Czas na karcie liczy się od przejęcia zadania. Lokalny wątek może pokazać ostatnią notatkę i liczbę różnych ścieżek z zakończonych zdarzeń edycji Codexa. Zmiany przez terminal mogą się nie liczyć.
+
+![Alert o blokadzie na przykładowej tablicy](docs/images/attention.png)
+
+- Kliknij dwukrotnie tytuł w **To Do**, wpisz nowy i naciśnij Enter. Esc anuluje edycję.
+- **Ctrl + Z** cofa ostatnią obsługiwaną zmianę w tej sesji, np. edycję, archiwizację lub przeniesienie pomysłu. Zmiana karty przez agenta blokuje cofnięcie. Skrót nie wycofuje zmian w plikach gry.
+- **Completed** rozwija dzisiejsze zadania. W szczegółach ukończonej karty wpisz wersję gry i zapisz. W kolumnie wybierz **Grupuj według wersji**. **Lista zmian** przygotuje do skopiowania tytuły i numery kart z wybranej grupy, z uwzględnieniem filtrów.
 
 ## Od pomysłu do testu w grze
 
@@ -42,13 +58,16 @@ Kliknij **+ Projekt** i wybierz grę z listy albo wpisz część nazwy lub ście
 
 Naciśnij **I**, wpisz „A gdyby z jaskini było widać następną planetę?” i wciśnij **Enter**. Pomysł zapisze się od razu w osobnym rzędzie nad zadaniami. Nie zmieni postępu gry. Agent pobierający zadanie z To Do go pominie.
 
+- Rozwiń **Pomysły**, żeby podejrzeć do trzech ostatnich notatek. **Zobacz wszystkie** otworzy pełny widok z filtrem i archiwum. Możesz przeciągnąć aktywny pomysł do **To Do**.
+- **Przypomnij starszy** przechodzi kolejno przez dziesięć najdawniej aktualizowanych pomysłów. **Inspiracja AI** losuje pomysł i pokazuje jego warianty lub tworzy nowe, jeśli ich jeszcze nie ma.
+- **Ocena AI** przy rozwinięciu zawiera przewidywaną wartość dla gracza, koszt, ryzyko i zgodność z decyzjami. Model może wskazać podobne notatki oraz zaproponować wspólną mechanikę. Sam decydujesz, czy rozwinąć połączenie.
 - **Kategoria AI** domyślnie grupuje notatki według tematu. Kliknij treść i **Edytuj**, żeby poprawić kategorię lub wpisać własną. Gwiazdką wyróżnisz ulubione pomysły. Z archiwum możesz je przywrócić.
 - **Rozwiń** proponuje mały prototyp, pełną wersję i alternatywę. Każdy wariant ma test w grze. Wybierz **Połącz z innym pomysłem**, żeby poszukać wspólnej mechaniki. Druga notatka pozostanie na tablicy.
 - **→ To Do** przenosi oryginał lub wybrany wariant. Karta zachowuje numer i pierwotny pomysł. Uruchomienie agenta wymaga osobnego kroku.
 
 <img src="docs/images/ideas.png" width="480" alt="Trzy warianty pomysłu z testami w grze">
 
-Na zrzucie widać przykładową odpowiedź testową. Funkcje AI korzystają z zalogowanego Codex CLI i zużywają limit konta. Przy sortowaniu model otrzymuje treść notatek, ich numery i listę kategorii. Przy rozwijaniu dostaje pomysł, ewentualną drugą notatkę i decyzje projektowe. Wyłącz **Kategoria AI**, żeby zapisywać pomysły bez automatycznego wysyłania. Gdy AI nie odpowie, notatka pozostanie na tablicy.
+Na zrzucie widać przykładową odpowiedź testową. Funkcje AI korzystają z zalogowanego Codex CLI i zużywają limit konta. Przy sortowaniu model otrzymuje treść notatek, ich numery i listę kategorii. Przy rozwijaniu dostaje pomysł, ewentualną drugą notatkę, decyzje projektowe oraz numery i początki maksymalnie 30 innych aktywnych pomysłów (do 240 znaków każdy, najpierw ta sama kategoria). W **Ustawieniach** wyłącz **Kategoria AI dla pomysłów**, żeby zapisywać pomysły bez automatycznego wysyłania. Gdy AI nie odpowie, notatka pozostanie na tablicy.
 
 ## Jak uruchomić zadanie
 
@@ -98,6 +117,10 @@ Oba zadania zaczynają od tego samego commita, jeśli między startami nie zmien
 
 | Klawisz | Działanie |
 |---|---|
+| `Ctrl + K` lub `⌘ + K` | Znajdź polecenie, projekt lub kartę |
+| `Ctrl + Z` lub `⌘ + Z` | Cofnij ostatnią obsługiwaną zmianę |
+| `F` | Tryb skupienia |
+| `?` | Pomoc klawiatury |
 | `I` | Wpisz pomysł, zatwierdź Enterem |
 | `N` | Nowe zadanie |
 | `/` | Szukaj po tytule, agencie lub commicie |
@@ -134,7 +157,7 @@ Po zakończeniu aktywnych zadań zamknij Board.cmd. Pobierz nowe pliki do tego s
 <details>
 <summary>Gdzie są dane i gałęzie?</summary>
 
-- Baza SQLite znajduje się w `~/.codex-tasks/tasks.db`. Możesz zmienić katalog przez `TASK_HOME`. Ustaw tę samą wartość dla wszystkich procesów. Dane pozostają na komputerze.
+- Baza SQLite znajduje się w `~/.codex-tasks/tasks.db`. Możesz zmienić katalog przez `TASK_HOME`. Ustaw tę samą wartość dla wszystkich procesów. Baza pozostaje na komputerze. Funkcje AI przekazują wybrane dane do Codexa.
 - Historia karty zawiera ścieżkę worktree, gałąź i commit początkowy. Listę katalogów pokaże `git worktree list`. Tablica nie scala gałęzi ani nie usuwa worktree.
 - Widok WWW działa na `127.0.0.1:47631` dla jednego użytkownika. Nie udostępniaj portu w sieci.
 - Odinstalowanie przez `codex plugin remove codex-tasks@game-studio` pozostawia bazę na dysku.
