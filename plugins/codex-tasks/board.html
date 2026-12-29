@@ -754,6 +754,12 @@
     body.paused *:after {
       animation-play-state: paused !important;
     }
+    #recap {
+      margin: 0 0 12px;
+    }
+    #recapText {
+      color: #8debc5;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -808,6 +814,10 @@
       <div id="ideaGroups"></div>
       <button id="allIdeas"></button>
     </details>
+  </div>
+  <div id="recap" hidden role="status">
+    <button id="recapText"></button>
+    <button id="clearRecap" aria-label="Ukryj podsumowanie">×</button>
   </div>
   <div id="attention"></div>
   <main></main>
@@ -931,6 +941,7 @@
       ]);
       if (previous === state) {
         updateClocks();
+        summarize(r.tasks);
         return;
       }
       previous = state;
@@ -940,6 +951,7 @@
       );
       $('[data-name="Inbox"] span').textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
+      if (snapshot.project !== project) $("#recap").hidden = true;
       studioDraw(r);
       document.body.classList.toggle("dense", pref("dense") === "1");
       document.body.classList.toggle("slim", pref("slim") === "1");
@@ -964,6 +976,7 @@
         tasks.filter((t) => !["Inbox", "Rejected"].includes(t.status)).length +
         " ukończonych";
       render();
+      summarize(r.tasks);
     }
     function link(id) {
       return id
@@ -1689,9 +1702,26 @@
           .join("");
       box.onclick = (e) => {
         const t = rows.find((x) => x.id === +e.target.dataset.alert);
-        if (t) show(t);
+        if (t) revealTask(t);
       };
       const keys = rows.map((t) => project + "/" + t.id + "/" + t.status);
+      if (
+        !away &&
+        previousAlerts?.project === project &&
+        keys.some((k) => !previousAlerts.keys.includes(k))
+      ) {
+        play(
+          box,
+          [
+            { opacity: 0, transform: "translateY(-8px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          200,
+        );
+        for (const [idx, key] of keys.entries())
+          if (!previousAlerts.keys.includes(key))
+            pulse($('main article[data-id="' + rows[idx].id + '"]'), "#ffca73");
+      }
       if (
         previousAlerts?.project === project &&
         keys.some((k) => !previousAlerts.keys.includes(k)) &&

@@ -8,7 +8,10 @@ const modes = {
 };
 const mode = () => (reduced.matches ? "off" : pref("motion", "subtle"));
 const moving = () =>
-  !document.hidden && mode() !== "off" && !!Element.prototype.animate;
+  !document.hidden &&
+  !document.body.classList.contains("paused") &&
+  mode() !== "off" &&
+  !!Element.prototype.animate;
 const detailed = () => moving() && mode() !== "minimal";
 function syncMotion() {
   document.body.dataset.motion = mode();
@@ -120,7 +123,7 @@ function repaint(fn) {
   if (painting) return fn();
   const change = drawnProject !== project;
   if (change) syncMotion();
-  const before = !change && moving() ? frame() : null;
+  const before = !change && !away && moving() ? frame() : null;
   painting = true;
   try {
     fn();
@@ -275,4 +278,113 @@ function fly(el, from, to, ms) {
 }
 function online(ok) {
   document.body.classList.toggle("offline", !ok);
+}
+// Freeze the baseline once, including when a hidden tab polls for sound.
+let away,
+  returning = false;
+function pauseBoard() {
+  if (!away && snapshot.project === project)
+    away = {
+      project,
+      rows: new Map(snapshot.tasks.map((t) => [t.id, t.history.length])),
+    };
+  document.body.classList.add("paused");
+  for (const a of document.getAnimations())
+    if (a.id.startsWith("kg-")) a.cancel();
+}
+function resumeBoard() {
+  if (document.hidden) return;
+  document.body.classList.remove("paused");
+  if (!away || returning) return;
+  returning = true;
+  load().finally(() => {
+    returning = false;
+  });
+}
+function summarize(rows) {
+  if (!away || document.hidden || document.body.classList.contains("paused"))
+    return;
+  const before = away;
+  away = null;
+  if (before.project !== project) return;
+  const changed = rows.filter(
+    (t) =>
+      t.history.length !== (before.rows.get(t.id) || 0) &&
+      !["Idea", "ArchivedIdea", "Rejected"].includes(t.status),
+  );
+  if (!changed.length) return;
+  const count = (fn) => changed.filter(fn).length;
+  const entries = [
+    ["✓ Ukończone", count((t) => t.status === "Completed")],
+    [
+      "▶ Rozpoczęte",
+      count(
+        (t) =>
+          t.status === "In Progress" &&
+          t.history
+            .slice(before.rows.get(t.id) || 0)
+            .some((h) => h.action === "claim"),
+      ),
+    ],
+    [
+      "⚠ Wymaga uwagi",
+      count(
+        (t) => ["Blocked", "Review"].includes(t.status) || t.conflicts?.length,
+      ),
+    ],
+  ];
+  const box = $("#recap");
+  box.hidden = false;
+  $("#recapText").textContent =
+    "Po powrocie · " +
+    (entries
+      .filter((x) => x[1])
+      .map((x) => x.join(" "))
+      .join("   ·   ") || "Zmienione karty " + changed.length);
+  $("#recapText").onclick = () => {
+    panel(
+      "Zmiany od ostatniej wizyty",
+      changed
+        .map(
+          (t) =>
+            '<p><button data-return="' +
+            t.id +
+            '">#' +
+            t.id +
+            " · " +
+            esc(t.title) +
+            "</button> " +
+            esc(t.status) +
+            "</p>",
+        )
+        .join(""),
+    );
+    for (const btn of modal.querySelectorAll("[data-return]"))
+      btn.onclick = () => {
+        const t = tasks.find((x) => x.id === +btn.dataset.return);
+        if (t?.status === "Inbox") inbox();
+        else if (t) show(t);
+      };
+  };
+  fadeIn(box);
+  for (const t of changed) pulse($('main article[data-id="' + t.id + '"]'));
+}
+$("#clearRecap").onclick = () => ($("#recap").hidden = true);
+window.addEventListener("blur", () => {
+  if (!embed) pauseBoard();
+});
+window.addEventListener("focus", resumeBoard);
+document.addEventListener("visibilitychange", () =>
+  document.hidden ? pauseBoard() : resumeBoard(),
+);
+function revealTask(t) {
+  const el = $('main article[data-id="' + t.id + '"]');
+  if (el) {
+    el.scrollIntoView({
+      block: "nearest",
+      behavior: detailed() ? "smooth" : "instant",
+    });
+    pulse(el, "#ffca73");
+  }
+  show(t);
 }
