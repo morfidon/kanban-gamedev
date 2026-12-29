@@ -147,7 +147,8 @@ try {
   await p.click("#add");
   await p.fill('[name="title"]', "Projekt mostu");
   await p.fill('[name="details"]', "Szkic");
-  await p.keyboard.press("Escape");
+  await p.reload();
+  await p.waitForSelector("main section");
   await p.click("#add");
   assert.equal(await p.inputValue('[name="details"]'), "Szkic");
   await p.click("dialog button.primary");
@@ -155,6 +156,11 @@ try {
   await p.click("#add");
   assert.equal(await p.inputValue('[name="title"]'), "");
   await p.keyboard.press("Escape");
+  await p.fill("#thought", "Niezapisany pomysł");
+  await p.reload();
+  await p.waitForSelector("main section");
+  assert.equal(await p.inputValue("#thought"), "Niezapisany pomysł");
+  await p.fill("#thought", "");
   await p.focus('article[data-id="2"]');
   await p.keyboard.press("F2");
   await p.waitForSelector("article input");

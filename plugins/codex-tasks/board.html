@@ -1678,7 +1678,12 @@
         model = $("#model"),
         effort = $("#effort"),
         form = modal.querySelector("form");
-      const clearExtra = trackDraft(form, "prompt-" + t.id, "#extra");
+      const clearExtra = trackDraft(
+        form,
+        "prompt-" + t.id,
+        "#extra",
+        t.history.length,
+      );
       $("#cancel").onclick = () => modal.close();
       form.onsubmit = (e) => e.preventDefault();
       form.onkeydown = (e) => {
@@ -1844,22 +1849,66 @@
         }
       }
     }
-    // Unsaved text stays in this tab, scoped to the project and source revision.
+    // Never submit recovered text automatically. Keep an in-memory fallback
+    // for hosts without storage and avoid clearing another tab's newer edit.
     const drafts = new Map();
-    function trackDraft(form, kind, selector, revision = "") {
-      const key = JSON.stringify([project, kind]);
-      const fields = [...form.querySelectorAll(selector)];
-      const saved = drafts.get(key);
-      if (saved && saved.revision === revision) {
-        fields.forEach((field, i) => {
-          if (saved.values[i] != null) field.value = saved.values[i];
-        });
+    function draftKey(kind) {
+      return (
+        "kanban.draft.1:" + JSON.stringify([snapshot.draftScope, project, kind])
+      );
+    }
+    function readDraft(key) {
+      if (drafts.has(key)) return drafts.get(key);
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
       }
-      const update = () => {
-        drafts.set(key, { revision, values: fields.map((el) => el.value) });
+    }
+    function writeDraft(key, value) {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+        drafts.delete(key);
+      } catch {
+        drafts.set(key, value);
+      }
+    }
+    function trackDraft(form, kind, selector, revision = "") {
+      const key = draftKey(kind);
+      const fields = [...form.querySelectorAll(selector)].filter(
+        (el) =>
+          !["file", "password", "checkbox", "radio", "hidden"].includes(
+            el.type,
+          ),
+      );
+      const values = () => fields.map((el) => el.value);
+      const initial = JSON.stringify(values());
+      let raw = readDraft(key);
+      try {
+        const saved = JSON.parse(raw);
+        if (
+          saved?.revision === revision &&
+          Array.isArray(saved.values) &&
+          saved.values.length === fields.length
+        ) {
+          fields.forEach((field, i) => {
+            if (typeof saved.values[i] === "string")
+              field.value = saved.values[i];
+          });
+        }
+      } catch {}
+      form.addEventListener("input", () => {
+        const current = values();
+        raw =
+          JSON.stringify(current) === initial
+            ? null
+            : JSON.stringify({ revision, values: current });
+        writeDraft(key, raw);
+      });
+      return () => {
+        if (raw && readDraft(key) === raw) writeDraft(key, null);
       };
-      form.addEventListener("input", update);
-      return () => drafts.delete(key);
     }
     function busy(form, on) {
       form.setAttribute("aria-busy", String(on));

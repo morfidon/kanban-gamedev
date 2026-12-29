@@ -50,8 +50,8 @@ function paintIdeas() {
     ideasBox.open = pref("peek") === "1";
     archive = false;
     ideaFilter = pref("category");
+    ideaInput.value = readDraft(draftKey("thought")) || "";
     try {
-      ideaInput.value = sessionStorage.getItem("thought:" + project) || "";
       $("#autoIdeas").checked =
         localStorage.getItem("autoIdeas:" + project) !== "off";
     } catch {}
@@ -364,9 +364,7 @@ $("#archive").onclick = () => {
   renderIdeas();
 };
 ideaInput.oninput = () => {
-  try {
-    sessionStorage.setItem("thought:" + project, ideaInput.value);
-  } catch {}
+  writeDraft(draftKey("thought"), ideaInput.value || null);
 };
 $("#autoIdeas").onchange = (e) => {
   try {

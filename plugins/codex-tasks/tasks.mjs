@@ -70,6 +70,15 @@ function config(project) {
 const internal = Symbol();
 recover(db, store);
 const journal = queueJournal(db, store);
+db.exec(
+  "CREATE TABLE IF NOT EXISTS board_identity(singleton INTEGER PRIMARY KEY CHECK(singleton=1), namespace TEXT NOT NULL)",
+);
+db.prepare("INSERT OR IGNORE INTO board_identity VALUES(1,?)").run(
+  randomUUID(),
+);
+const draftScope = db
+  .prepare("SELECT namespace FROM board_identity")
+  .get().namespace;
 function managedRun(a) {
   return a.action === "claim" ? run({ ...a, [internal]: true }) : run(a);
 }
@@ -894,6 +903,7 @@ function run(a = {}, webSince = null, lazyArchive = false) {
       project,
       projects,
       ...sync,
+      draftScope,
       benchmarks: history(db, project),
       decisions: decisions(project),
       ...config(project),
