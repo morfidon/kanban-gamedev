@@ -114,3 +114,7 @@ Zapisz np. „W solo da się ukończyć budowę statku bez pomocy drugiego gracz
 ### 4. Playtest
 
 Wybierz **Playtest** i zapisz obserwację z opcjonalnym PNG lub JPEG (do 8 MB). Karta zawiera datę, wersję z Git i commit, jeśli folder jest powiązany. Na Windowsie uruchom Board.cmd i osobno **Playtest.cmd**, wpisz nazwę projektu. **Ctrl + Alt + K** przechwytuje cały ekran główny. Wpisz uwagę lub użyj Win + H. Anulowanie odrzuca zrzut. Zamknij okno skryptu, by wyłączyć skrót. Zrzuty są w lokalnej bazie, poza repo.
+
+### 5. Co jeszcze sprawdzić?
+
+Po Review lub Completed otwórz kartę. Pytania wynikają z tematu, np. przy pociągach o pełny magazyn i zapis gry. Kliknij pytanie, by dodać powiązany test do To Do. To sugestie weryfikacji, nie stwierdzone błędy.

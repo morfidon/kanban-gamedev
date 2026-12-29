@@ -137,3 +137,32 @@ function playtest() {
   };
 }
 addPanel("Playtest", playtest);
+function followup(t) {
+  const box = document.createElement("div");
+  for (const q of t.checks || []) {
+    if (tasks.some((x) => x.source === t.id && x.details === q.title)) continue;
+    const b = document.createElement("button");
+    b.textContent = "+ " + q.title;
+    b.style.marginBottom = "8px";
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        await change("add", null, {
+          source: t.id,
+          title: "Sprawdź " + q.area + " · #" + t.id + " " + t.title,
+          details: q.title,
+          area: q.area,
+        });
+        b.remove();
+      } catch (e) {
+        b.disabled = false;
+        fail(e);
+      }
+    };
+    box.append(b);
+  }
+  if (box.children.length) {
+    box.insertAdjacentHTML("afterbegin", "<h3>Co jeszcze sprawdzić?</h3>");
+    $("form").after(box);
+  }
+}

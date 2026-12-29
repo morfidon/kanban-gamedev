@@ -1,3 +1,4 @@
+import { questions } from "./checks.mjs";
 import { attach, revision } from "./media.mjs";
 import { directory } from "./project.mjs";
 import { reviewers, brief } from "./reviewers.mjs";
@@ -277,6 +278,20 @@ function run(a = {}) {
         Number.isInteger(t.priority) && t.priority >= 0 && t.priority <= 4,
         "P0–P4",
       );
+      if (["complete", "approve", "review"].includes(action))
+        t.checks = questions(t);
+      if (action === "add" && a.source) {
+        const parent = find(a.source);
+        check(
+          parent && parent.checks?.some((q) => q.title === details),
+          "Nieaktualne pytanie",
+        );
+        check(
+          !tasks.some((x) => x.source === a.source && x.details === details),
+          "Już dodano",
+        );
+        t.source = a.source;
+      }
       t.history.push({
         action,
         at: new Date().toISOString(),
@@ -338,6 +353,7 @@ const tools = [
         id: int,
         title: str,
         area: str,
+        source: int,
         priority: int,
         risk: str,
         impact: str,
