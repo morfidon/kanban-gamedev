@@ -103,6 +103,7 @@ const html = readFileSync(
 const uri = "ui://codex-tasks/board-v31";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
+  "pair",
   "suggest",
   "accept",
   "reject",
@@ -264,6 +265,10 @@ function run(a = {}) {
         t.status = names[{ note: 1, block: 2, review: 3, complete: 4 }[action]];
         if (action !== "note") delete t.key;
       }
+      if (action === "pair") {
+        check(t.status !== "In Progress" || t.key === a.key, "Brak rezerwacji");
+        t.pair = [attach(db, project, a.before), attach(db, project, a.after)];
+      }
       if (action === "approve") {
         check(t.status === names[3], "Zadanie poza Review");
         t.status = names[4];
@@ -369,6 +374,8 @@ const tools = [
         id: int,
         title: str,
         area: str,
+        before: str,
+        after: str,
         files: str,
         source: int,
         priority: int,
@@ -501,7 +508,7 @@ if (process.argv.includes("--web")) {
       req.setEncoding("utf8");
       for await (const part of req) {
         body += part;
-        check(body.length < 11500000, "Limit");
+        check(body.length < 22000000, "Limit");
       }
       res.setHeader("Content-Type", "application/json");
       const a = JSON.parse(body);

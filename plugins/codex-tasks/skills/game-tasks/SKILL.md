@@ -12,3 +12,4 @@ When opening a board or adding the first task from a game repository, first call
 
 Send evidence-backed findings outside the requested work through task(action=suggest). Supply a concrete title, area, details with file, evidence, steps and verification, impact and risk low/medium/high, integer confidence 0–100 and difficulty 1–10. Check existing cards and comments first. Do not execute Inbox items until accepted.
 Read board.decisions before starting. Honor relevant game decisions. Flag conflicts for the user.
+If comparable captures are available and requested, use task action pair with id, reservation key and before/after base64 PNG or JPEG of the same view. Do not invent captures. Include measured performance differences and actual commits in the report.

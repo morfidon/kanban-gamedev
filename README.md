@@ -126,3 +126,7 @@ Zobacz zaakceptowane propozycje bez blokujących zależności. Filtr wymaga nisk
 ### 7. Konflikty
 
 Wpisz pliki przy edycji karty. Tablica porównuje nazwy z polem Pliki, tytułem i opisem aktywnych zadań. Przy kolizji poczekaj, wybierz worktree albo świadomie uruchom mimo konfliktu. To ostrzeżenie o możliwym nakładaniu zmian. Nie monitoruje edytora ani niezapowiedzianych zmian.
+
+### 8. Przed / po
+
+Otwórz Review lub Completed, dodaj dwa zrzuty tej samej sceny i przesuń suwak. Zdjęcia o tych samych wymiarach dają najlepsze porównanie. Agent MCP z rezerwacją może przesłać parę przez akcję `pair`. Brak automatycznej kamery gry.

@@ -689,6 +689,7 @@
           : "");
       modal.showModal();
       if (t && ["Completed", "Review"].includes(t.status)) followup(t);
+      if (t && ["Review", "Completed"].includes(t.status)) comparison(t);
       if (t?.photo) displayPhoto(t.photo, modal.querySelector("h2"));
       async function save(action, fields = {}) {
         try {

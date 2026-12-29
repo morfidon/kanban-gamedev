@@ -203,3 +203,33 @@ addPanel("Quick Wins", () => {
       startCard(list.find((t) => t.id === +b.dataset.win));
     };
 });
+function comparison(t) {
+  const box = document.createElement("details");
+  box.open = !!t.pair;
+  box.innerHTML =
+    '<summary>Przed / po</summary><div id="compare"></div><div class="pair"><label>Przed<input type="file" id="before" accept="image/png,image/jpeg"></label><label>Po<input type="file" id="after" accept="image/png,image/jpeg"></label></div><button id="pair">Porównaj</button>';
+  $("form").after(box);
+  $("#pair").onclick = async () => {
+    try {
+      const files = [$("#before"), $("#after")].map((e) => e.files[0]);
+      if (files.some((x) => !x)) throw Error("Wybierz oba obrazy.");
+      const [before, after] = await Promise.all(files.map(fileData));
+      await change("pair", t, { before, after });
+      show(tasks.find((x) => x.id === t.id));
+    } catch (e) {
+      fail(e);
+    }
+  };
+  if (t.pair) {
+    const target = $("#compare");
+    target.innerHTML =
+      '<div style="position:relative"><span id="base"></span><span id="top" style="position:absolute;inset:0;clip-path:inset(0 50% 0 0)"></span></div><input type="range" aria-label="Przed i po" style="width:100%" value="50">';
+    const top = $("#top");
+    displayPhoto(t.pair[1], $("#base"));
+    const holder = document.createElement("span");
+    top.append(holder);
+    displayPhoto(t.pair[0], holder);
+    target.querySelector("input").oninput = (e) =>
+      (top.style.clipPath = "inset(0 " + (100 - e.target.value) + "% 0 0)");
+  }
+}
