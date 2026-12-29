@@ -1304,6 +1304,7 @@
       }
       previous = state;
       $("#error").textContent = "";
+      if (!r.delta) stopArchive();
       positions.clear();
       r.tasks.forEach((t, i) => positions.set(t.id, i));
       lastFilter = null;
@@ -1361,7 +1362,118 @@
       searchIndex.delete(t);
       lastFilter = null;
     }
+    // Only immutable archive rows live in the worker. Deltas replace row
+    // objects, so changed cards automatically use the current local index.
+    function archiveWorker() {
+      let index,
+        previous = "",
+        matches;
+      self.onmessage = async ({ data }) => {
+        if (data.url) {
+          index = fetch(data.url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ project: data.project, historyOnly: true }),
+          }).then(async (response) => {
+            if (!response.ok) throw Error();
+            const events = await response.json();
+            return data.rows.map((t) => {
+              if (!(events[t.id]?.length >= t.eventCount)) throw Error();
+              t.history = events[t.id].slice(0, t.eventCount);
+              delete t.eventCount;
+              return [t.id, JSON.stringify(t).toLowerCase()];
+            });
+          });
+          index.catch(() => self.postMessage(null));
+          return;
+        }
+        try {
+          const all = await index;
+          const source =
+            previous && data.query.startsWith(previous) ? matches : all;
+          matches = source.filter((row) => row[1].includes(data.query));
+          previous = data.query;
+          self.postMessage({
+            query: previous,
+            ids: matches.map((row) => row[0]),
+          });
+        } catch {
+          self.postMessage(null);
+        }
+      };
+    }
+    let archiveSearch,
+      workerFailed = false,
+      releaseArchive;
+    function stopArchive() {
+      clearTimeout(releaseArchive);
+      archiveSearch?.worker.terminate();
+      archiveSearch?.resolve?.();
+      archiveSearch = null;
+    }
+    function searchAsync(query) {
+      if (!archiveSearch) {
+        const rows = tasks.filter((t) => t.eventCount);
+        const url = URL.createObjectURL(
+          new Blob(["(" + archiveWorker.toString() + ")()"], {
+            type: "text/javascript",
+          }),
+        );
+        let worker;
+        try {
+          worker = new Worker(url);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+        const state = (archiveSearch = { worker, rows: new WeakSet(rows) });
+        function fallback() {
+          if (state !== archiveSearch) return;
+          workerFailed = true;
+          stopArchive();
+          render();
+        }
+        worker.onerror = fallback;
+        worker.onmessage = ({ data }) => {
+          if (!data) return fallback();
+          if (state !== archiveSearch || data.query !== state.query) return;
+          state.ids = new Set(data.ids);
+          if (
+            $("#query").value.toLowerCase() === state.query &&
+            snapshot.project === project
+          )
+            repaint(paintBoard);
+          state.resolve?.();
+        };
+        worker.postMessage({ url: location.origin + "/api", project, rows });
+      }
+      const state = archiveSearch;
+      if (state.query === query && state.ids) return repaint(paintBoard);
+      state.resolve?.();
+      state.ids = null;
+      state.query = query;
+      state.worker.postMessage({ query });
+      return new Promise((resolve) => (state.resolve = resolve));
+    }
     function render() {
+      const query = $("#query").value.toLowerCase();
+      clearTimeout(releaseArchive);
+      if (!query && archiveSearch)
+        releaseArchive = setTimeout(stopArchive, 60000);
+      if (
+        query &&
+        !workerFailed &&
+        window.Worker &&
+        !embed &&
+        (archiveSearch ||
+          (tasks.length > 2000 && tasks.some((t) => t.eventCount)))
+      ) {
+        try {
+          return searchAsync(query);
+        } catch {
+          stopArchive();
+          workerFailed = true;
+        }
+      }
       if ($("#query").value && tasks.some((t) => t.eventCount)) {
         if (hydration?.rows === tasks) return hydration.promise;
         const rows = tasks;
@@ -1399,7 +1511,11 @@
         lastFilter?.tasks === tasks && query.startsWith(lastFilter.query)
           ? lastFilter.rows
           : tasks;
-      const rows = source.filter((t) => searchable(t).includes(query));
+      const rows = source.filter((t) =>
+        archiveSearch?.rows.has(t)
+          ? archiveSearch.ids.has(t.id)
+          : searchable(t).includes(query),
+      );
       lastFilter = { tasks, query, rows };
       return rows;
     }
@@ -1995,6 +2111,7 @@
       }
     };
     $("#projects").onchange = (e) => {
+      stopArchive();
       project = e.target.value;
       previousViewReset();
       load();
