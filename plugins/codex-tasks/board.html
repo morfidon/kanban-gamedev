@@ -1156,8 +1156,15 @@
     async function readBoard() {
       if (embed) return { data: await api({}) };
       const headers = { "Content-Type": "application/json" };
-      if (snapshot.project === project && cachedTag)
+      headers["X-Delta"] = "1";
+      if (
+        snapshot.project === project &&
+        cachedTag &&
+        Number.isSafeInteger(snapshot.revision)
+      ) {
         headers["X-Board-Version"] = cachedTag;
+        headers["X-Revision"] = String(snapshot.revision);
+      }
       const r = await fetch("/api", {
         method: "POST",
         headers,
@@ -1181,6 +1188,25 @@
             updateClocks();
             summarize(snapshot.tasks);
             return;
+          }
+          if (data?.delta) {
+            const changed = new Map(data.tasks.map((t) => [t.id, t]));
+            data.tasks = snapshot.tasks.map((t) => {
+              const fresh = changed.get(t.id);
+              if (fresh) {
+                changed.delete(t.id);
+                return fresh;
+              }
+              if (
+                data.locked &&
+                t.status === "To Do" &&
+                (t.conflicts.length || data.locked[t.id])
+              )
+                return { ...t, conflicts: data.locked[t.id] || [] };
+              return t;
+            });
+            for (const t of changed.values()) data.tasks.push(t);
+            delete data.locked;
           }
           draw(data || snapshot);
           cachedTag = tag;

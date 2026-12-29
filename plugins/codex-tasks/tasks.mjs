@@ -332,7 +332,7 @@ const names = ["To Do", "In Progress", "Blocked", "Review", "Completed"];
 function check(ok, msg) {
   if (!ok) throw Error(msg);
 }
-function run(a = {}) {
+function run(a = {}, webSince = null) {
   const {
     action,
     project = "Game",
@@ -385,11 +385,22 @@ function run(a = {}) {
   );
   db.exec(action ? "BEGIN IMMEDIATE" : "BEGIN");
   try {
+    const cursor =
+      webSince === null
+        ? null
+        : (store
+            .sql("SELECT rev,locks FROM boards WHERE project=?")
+            .get(project) ?? { rev: 0, locks: 0 });
+    const delta =
+      cursor &&
+      Number.isSafeInteger(webSince) &&
+      webSince >= 0 &&
+      webSince <= cursor.rev;
     const tasks = action
       ? store.candidates(project, action, id)
-      : store.list(project);
+      : store.list(project, delta ? webSince : -1);
     if (a.cwd && !action) remember(project, a.cwd);
-    const indexed = new Map(tasks.map((t) => [t.id, t]));
+    const indexed = new Map(action ? tasks.map((t) => [t.id, t]) : []);
     const find = (i) => indexed.get(i) || store.card(project, i);
     let t = id != null ? store.card(project, id) : undefined,
       key;
@@ -821,13 +832,24 @@ function run(a = {}) {
       ? t.status === "To Do"
         ? store.active(project)
         : []
-      : tasks.filter((x) => x.status === "In Progress" && !x.isolated);
-    db.exec("COMMIT");
+      : delta
+        ? store.active(project)
+        : tasks.filter((x) => x.status === "In Progress" && !x.isolated);
     const overlaps = conflictIndex(active);
+    const sync = cursor ? { revision: cursor.rev, delta: !!delta } : {};
+    if (delta && cursor.locks > webSince) {
+      sync.locked = {};
+      for (const row of store.candidates(project, "claim")) {
+        const hits = overlaps(row);
+        if (hits.length) sync.locked[row.id] = hits;
+      }
+    }
+    db.exec("COMMIT");
     if (action && t?.pendingAI) scheduleIdeas(project);
     return {
       project,
       projects,
+      ...sync,
       benchmarks: history(db, project),
       decisions: decisions(project),
       ...config(project),
@@ -1068,9 +1090,21 @@ if (process.argv.includes("--web")) {
       if (typeof a.project === "string" && Object.keys(a).length === 1) {
         const tag = boardTag(a.project);
         res.setHeader("X-Board-Version", tag);
-        if (req.headers["x-board-version"] === tag) {
+        const client = req.headers["x-board-version"];
+        if (client === tag) {
           res.writeHead(204);
           return res.end();
+        }
+        if (req.headers["x-delta"] === "1") {
+          const valid =
+            client?.startsWith(instance + ".") &&
+            client.split(".").slice(4).join(".") ===
+              encodeURIComponent(a.project);
+          return res.end(
+            JSON.stringify(
+              run(a, valid ? Number(req.headers["x-revision"]) : -1),
+            ),
+          );
         }
       }
       res.end(JSON.stringify(a.op ? await start(a) : run(a)));
