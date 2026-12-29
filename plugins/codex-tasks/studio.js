@@ -500,17 +500,29 @@ function benchmarks() {
       '<label>Karta #<input name="id" type="number" min="1"></label><label>Commit<input name="commit" placeholder="Bieżący"></label></div><footer><button class="primary">Zapisz pomiar</button></footer></form>' +
       rows.join(""),
   );
-  modal.querySelector("form").onsubmit = async (e) => {
+  const form = modal.querySelector("form");
+  const clear = trackDraft(form, "measurement", "input[name]");
+  form.querySelector("input").focus();
+  form.onsubmit = async (e) => {
+    if (form.getAttribute("aria-busy") === "true") {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     const fields = Object.fromEntries(new FormData(e.target));
     for (const k of [...Object.keys(metrics), "id"])
       if (fields[k]) fields[k] = Number(fields[k]);
       else delete fields[k];
     try {
+      busy(form, true);
       await change("measure", null, fields);
+      clear();
+      if (!form.isConnected || !modal.open) return;
       benchmarks();
     } catch (err) {
       fail(err);
+    } finally {
+      busy(form, false);
     }
   };
 }
@@ -565,8 +577,18 @@ function settings(create = false, after) {
       enableAudio();
     };
   }
-  modal.querySelector("form").onsubmit = async (e) => {
+  const form = modal.querySelector("form");
+  const clear = trackDraft(
+    form,
+    create ? "new-project" : "settings",
+    "input",
+    previous,
+  );
+  if (create || !current.valid) form.querySelector("input").focus();
+  form.onsubmit = async (e) => {
     e.preventDefault();
+    if (form.getAttribute("aria-busy") === "true") return;
+    busy(form, true);
     try {
       const name = create ? $("#name").value.trim() : project;
       if (create && (snapshot.projects.includes(name) || name === project))
@@ -578,6 +600,7 @@ function settings(create = false, after) {
         env: $("#env").value.trim(),
         previous,
       });
+      clear();
       modal.close();
       project = name;
       previousViewReset();
@@ -585,6 +608,8 @@ function settings(create = false, after) {
       if (after) await after();
     } catch (err) {
       fail(err);
+    } finally {
+      busy(form, false);
     }
   };
 }
