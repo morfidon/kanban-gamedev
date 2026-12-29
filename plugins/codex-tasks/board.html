@@ -289,10 +289,34 @@
         flex-wrap: wrap;
       }
     }
+    #settings {
+      padding: 7px 10px;
+      font-size: 18px;
+    }
+    #addReviewer {
+      margin-bottom: 10px;
+      padding: 4px 10px;
+      color: #75edbe;
+    }
+    #cloudInfo {
+      margin-bottom: 12px;
+    }
+    #persistLabel {
+      align-self: center;
+    }
+    [hidden] {
+      display: none !important;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
     ><select aria-label="Projekt" id="projects"></select
+    ><button
+      id="settings"
+      title="Ustawienia projektu"
+      aria-label="Ustawienia projektu"
+    >
+      ⚙</button
     ><button id="newProject">+ Projekt</button><small id="stats"></small>
   </header>
   <nav>
@@ -389,6 +413,9 @@
       $("#error").textContent = "";
       const state = JSON.stringify([
         project,
+        r.cwd,
+        r.valid,
+        r.env,
         r.benchmarks,
         r.decisions,
         r.tasks,
@@ -401,7 +428,7 @@
       $("#panels button").textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
       studioDraw(r);
-      $("#projects").innerHTML = [...new Set([project, ...r.projects])]
+      $("#projects").innerHTML = [...new Set([project, "Game", ...r.projects])]
         .map((x) => "<option>" + esc(x) + "</option>")
         .join("");
       const area = $("#areas").value;
@@ -486,7 +513,7 @@
                   ) +
                   (wait.length ? " Czeka na #" + wait.join(", #") : "") +
                   "</aside>" +
-                  link(t.thread) +
+                  (cloudLink(t.cloudId) || link(t.thread)) +
                   "</article>"
                 );
               })
@@ -497,6 +524,8 @@
         .join("");
     }
     async function startCard(t) {
+      if (!snapshot.valid) return settings(false, () => startCard(t));
+
       const storage = "game-thread:" + project;
       let pref = {};
       try {
@@ -515,16 +544,14 @@
             esc(t.details) +
             "</p></details>"
           : "") +
-        '<form><label>Folder<input id="cwd" required placeholder="D:\\Gry\\Projekt" value="' +
-        esc(pref.cwd) +
-        `"></label>
-        <label id="reviewLabel" hidden>Agent<select id="reviewer"><option value="">Automatyczny</option></select></label><div class="pair"><label>Model<select id="model"><option>Łączenie…</option></select></label>
-        <label>Thinking<select id="effort"></select></label></div>
-        ${t.conflicts?.length ? '<p style="color:#ffcb87">Konflikt · ' + esc(t.conflicts.join(", ")) + '</p><label class="flag"><input type="checkbox" id="override">Uruchom mimo konfliktu</label>' : ""}
-        <div class="options">
-          <label class="flag" title="Nowa gałąź z HEAD, bez niezacommitowanych zmian"><input type="checkbox" id="worktree">Osobny worktree</label>
-          <label class="flag" title="Kontynuuj cel między turami"><input type="checkbox" id="persistent">Persistent mode</label>
-        </div>
+        `<form>
+ <div id="localOptions"><div class="pair"><label>Model<select id="model"><option>Łączenie…</option></select></label><label>Thinking<select id="effort"></select></label></div></div>
+ <div class="pair"><label>Środowisko<select id="mode"><option>Local</option><option>Worktree</option>${t.audit ? "" : "<option>Cloud</option>"}</select></label>
+ <label id="persistLabel" class="flag"><input type="checkbox" id="persistent">Persistent mode</label></div>
+ <div id="cloudInfo" hidden></div>
+ <div id="localReview"><button type="button" id="addReviewer" hidden>+ Agent</button>
+ <label id="reviewLabel" hidden>Agent<select id="reviewer"><option value="">Automatyczny</option></select></label></div>
+ <div id="conflicts">${t.conflicts?.length ? '<p style="color:#ffcb87">Konflikt · ' + esc(t.conflicts.join(", ")) + '</p><label class="flag"><input type="checkbox" id="override">Uruchom mimo konfliktu</label>' : ""}</div>
         <label>Dodatkowy prompt<textarea autofocus id="extra" rows="3"></textarea></label>
         <footer><button type="button" id="cancel">Anuluj</button><button id="go" class="primary" title="Ctrl + Enter" disabled>Uruchom</button></footer>
         <p id="warning" role="alert"></p></form>`;
@@ -543,10 +570,53 @@
       };
 
       try {
-        const { models, cwd, reviewers = [] } = await api({ op: "models" });
+        const {
+          models,
+          cwd,
+          env,
+          branch,
+          valid,
+          reviewers = [],
+        } = await api({ op: "models" });
         if (!go.isConnected) return;
-        if (cwd && $("#cwd").value === (pref.cwd || "")) $("#cwd").value = cwd;
-        $("#reviewLabel").hidden = !!t.audit || !reviewers.length;
+        if (!valid) {
+          modal.close();
+          await load();
+          return settings(false, () => startCard(t));
+        }
+        const mode = $("#mode");
+        $("#addReviewer").hidden = !!t.audit || !reviewers.length;
+        $("#addReviewer").onclick = () => {
+          $("#addReviewer").hidden = true;
+          $("#reviewLabel").hidden = false;
+          $("#reviewer").focus();
+        };
+        mode.onchange = () => {
+          const cloud = mode.value === "Cloud";
+          for (const selector of [
+            "#localOptions",
+            "#persistLabel",
+            "#localReview",
+          ])
+            $(selector).hidden = cloud;
+          $("#conflicts").hidden = mode.value !== "Local";
+          $("#cloudInfo").hidden = !cloud;
+          $("#cloudInfo").innerHTML =
+            env && branch
+              ? "<p>" +
+                esc(env) +
+                " · " +
+                esc(branch) +
+                "</p><small>Wyślesz treść zadania, decyzje i prompt do Cloud.</small>"
+              : "<p>" +
+                (env
+                  ? "Wybierz gałąź w repozytorium."
+                  : "Dodaj ID środowiska w ustawieniach projektu ⚙.") +
+                "</p>";
+          go.disabled = cloud && (!env || !branch);
+          go.textContent = cloud ? "Wyślij do Cloud" : "Uruchom";
+        };
+
         for (const x of reviewers)
           $("#reviewer").add(
             new Option(x.replaceAll("-", " ") + " · audyt", x),
@@ -587,7 +657,7 @@
           e.preventDefault();
           if (go.disabled) return;
           const opts = {
-            cwd: $("#cwd").value.trim(),
+            cwd,
             model: model.value,
             effort: effort.value,
           };
@@ -596,19 +666,33 @@
           $("#cancel").disabled = true;
           modal.oncancel = (e) => e.preventDefault();
           try {
-            const r = await api({
-              ...opts,
-              override: !!$("#override")?.checked,
-              op: "start",
-              reviewer: $("#reviewer").value,
-              worktree: $("#worktree").checked,
-              persistent: $("#persistent").checked,
-              id: t.id,
-              version: t.history.length,
-              extra: $("#extra").value,
-            });
+            const r =
+              mode.value === "Cloud"
+                ? await api({
+                    op: "cloud",
+                    id: t.id,
+                    version: t.history.length,
+                    env,
+                    branch,
+                    cwd,
+                    extra: $("#extra").value,
+                  })
+                : await api({
+                    ...opts,
+                    override: !!$("#override")?.checked,
+                    op: "start",
+                    reviewer: $("#reviewer").value,
+                    worktree: mode.value === "Worktree",
+                    persistent: $("#persistent").checked,
+                    id: t.id,
+                    version: t.history.length,
+                    extra: $("#extra").value,
+                  });
             try {
-              localStorage.setItem(storage, JSON.stringify(opts));
+              localStorage.setItem(
+                storage,
+                JSON.stringify({ model: opts.model, effort: opts.effort }),
+              );
             } catch {}
             modal.close();
             const notice = $("#notice");
@@ -617,7 +701,7 @@
               t.id +
               " " +
               (r.branch ? esc(r.branch) + " " : "") +
-              link(r.thread) +
+              (cloudLink(r.cloudId) || link(r.thread)) +
               '<button aria-label="Zamknij">×</button>';
             notice.querySelector("button").onclick = () =>
               notice.replaceChildren();
@@ -626,7 +710,7 @@
             await load();
           } catch (err) {
             go.disabled = false;
-            go.textContent = "Uruchom";
+            mode.onchange();
             $("#cancel").disabled = false;
             fail(err);
           } finally {
@@ -693,6 +777,9 @@
                   "<p>" +
                   esc([h.note, h.commit].filter(Boolean).join(" ")) +
                   "</p>" +
+                  (h.cloudId && !seen.has(h.cloudId) && seen.add(h.cloudId)
+                    ? cloudLink(h.cloudId)
+                    : "") +
                   (h.thread && !seen.has(h.thread) && seen.add(h.thread)
                     ? link(h.thread)
                     : "") +
@@ -728,6 +815,25 @@
           )
             save("reopen");
         };
+      if (t?.cloudId && t.status === "In Progress") {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "Przekaż do Review";
+        b.onclick = async () => {
+          try {
+            await api({
+              op: "cloudReview",
+              id: t.id,
+              version: t.history.length,
+            });
+            modal.close();
+            await load();
+          } catch (e) {
+            fail(e);
+          }
+        };
+        $("footer").append(b);
+      }
       if ($("#ok")) $("#ok").onclick = () => save("approve");
       $("form").onsubmit = (e) => {
         e.preventDefault();
@@ -758,13 +864,6 @@
       project = e.target.value;
       load();
     };
-    $("#newProject").onclick = () => {
-      const p = prompt("Nazwa projektu")?.trim();
-      if (p) {
-        project = p;
-        load();
-      }
-    };
     $("#areas").onchange = $("#query").oninput = render;
     $("#refresh").onclick = load;
     $("#add").onclick = () => show();
@@ -790,7 +889,7 @@
       if (embed) {
         await send("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "Codex Tasks", version: "0.4.0" },
+          appInfo: { name: "Codex Tasks", version: "0.5.0" },
           appCapabilities: {},
         });
         parent.postMessage(

@@ -1,4 +1,4 @@
-# Kanban GameDev · 0.4.0
+# Kanban GameDev · 0.5.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
@@ -27,7 +27,7 @@ Potrzebujesz [Node.js 24 LTS](https://nodejs.org/), zalogowanego [Codex CLI](htt
 2. Uruchom Codexa ponownie. Otwórz repo gry i wpisz w nowej rozmowie **„Użyj game-tasks. Pokaż tablicę Game dla bieżącego folderu projektu”**.
 3. Jeśli w Codexie nie widzisz tablicy lub przycisk Start nie działa, uruchom **Board.cmd**. [Widok w przeglądarce](http://127.0.0.1:47631) korzysta z tej samej lokalnej bazy.
 
-**Folder** jest przypisany do nazwy projektu. Jeśli Codex nie przekazał ścieżki, wpisz ją przy pierwszym starcie lub przeciągnij katalog gry na **Board.cmd** dla tablicy **Game**. Dla kolejnej gry wybierz **+ Projekt**.
+**Folder gry wybierasz raz.** Przy **+ Projekt** podaj nazwę i pełną ścieżkę. W istniejącym projekcie kliknij **⚙** obok nazwy. Jeśli Codex wcześniej powiązał folder, niczego nie musisz ustawiać. Start i kolejka poproszą o ścieżkę tylko wtedy, gdy jej brakuje lub katalog jest niedostępny.
 
 ## Jak uruchomić zadanie
 
@@ -35,17 +35,34 @@ Dodaj kartę przez **＋ Zadanie**. Wpisz tytuł i po czym poznasz, że zadanie 
 
 Kliknij **Start**. Kursor trafi do pola **Dodatkowy prompt**. Możesz dopisać np. „Porównaj FPS przed i po zmianie na tym samym zapisie gry”. Ten tekst trafi tylko do nowego wątku.
 
-![Formularz startu z testowym modelem i obiema opcjami zaznaczonymi](launch-preview.png)
+![Start z osobnym worktree i włączonym Persistent mode](launch-preview.png)
 
 | Ustawienie | Jak działa |
 |---|---|
 | **Model** i **Thinking** | Dostępne opcje pochodzą z lokalnego Codexa. Przeglądarka pamięta ostatni wybór dla projektu. Przy pierwszym starcie formularz preferuje Astrę 6.3 i light lub low, jeśli są dostępne. |
-| **Osobny worktree** | Tworzy gałąź z bieżącego commita w osobnym katalogu. Przydatne, gdy kilka wątków zmienia kod równolegle. Niezacommitowane zmiany zostają w oryginalnym folderze. |
+| **Local** | Agent pracuje w folderze projektu. To ustawienie domyślne. |
+| **Worktree** | Tworzy gałąź z bieżącego commita w osobnym katalogu. Przydatne, gdy kilka wątków zmienia kod równolegle. Niezacommitowane zmiany zostają w oryginalnym folderze. |
+| **Cloud** | Eksperymentalne uruchomienie na zdalnej gałęzi przez Codex CLI. |
 | **Persistent mode** | Ustawia cel Codexa `/goal` dla jednej karty. Agent może pracować przez kolejne tury. Wymaga obsługi celów i może zużyć więcej limitu. |
 
-Obie opcje są domyślnie wyłączone. Kliknij **Uruchom** lub naciśnij **Ctrl + Enter**. Formularz zamknie się, a na tablicy pojawi się link do wątku.
+Przy każdym starcie wybrany jest Local, a Persistent mode jest wyłączony. Jeśli masz podłączonych recenzentów, rozwiniesz ich listę przez **+ Agent**. Kliknij **Uruchom** lub naciśnij **Ctrl + Enter**. Formularz zamknie się, a na tablicy pojawi się link do wątku.
 
 **Zostaw uruchomiony proces, z którego wystartowało zadanie** — Board.cmd lub host pluginu. Po jego zamknięciu tablica nie wznowi automatycznie śledzenia wyniku.
+
+<details>
+<summary>Jak uruchomić zadanie w Cloud?</summary>
+
+1. W **⚙ → Codex Cloud** wpisz ID środowiska przypisanego do repozytorium gry. Wymagany jest zalogowany Codex CLI z obsługą `codex cloud exec` i `codex cloud status`.
+2. Upewnij się, że bieżąca gałąź jest dostępna zdalnie. Kanban nie wysyła lokalnych zmian ani nie wykonuje git push.
+3. **Start → Cloud** pokazuje środowisko i nazwę gałęzi. **Wyślij do Cloud** przekazuje tytuł, opis, listę plików, decyzje projektu i dodatkowy prompt. Ustawienia lokalnego modelu, Thinking, recenzenci i Persistent mode nie są przekazywane.
+
+<img src="docs/images/cloud.png" width="460" alt="Uruchomienie zadania Cloud na testowej gałęzi dev">
+
+Po odebraniu identyfikatora tablica zapisuje link do zadania. Co 30 sekund sprawdza jego status, gdy działa proces Kanbana. Rozpoznany wynik trafia do Review, niepowodzenie do Blocked. Przy nieznanym formacie odpowiedzi sprawdź wynik w Cloud i użyj **Przekaż do Review**. Przywrócenie karty nie zatrzymuje zadania w chmurze. Zmiany nie są automatycznie pobierane ani scalane. Kolejka i audyt historii działają lokalnie.
+
+Integracja została przetestowana z symulowanym CLI. Jeśli Windows nie znajduje polecenia, ustaw zmienną `CODEX_TASKS_CLI` na pełną ścieżkę do `codex.exe`.
+
+</details>
 
 <details>
 <summary>Jak dwa zadania korzystają z osobnych worktree?</summary>
@@ -127,7 +144,7 @@ Zrzuty pokazują lokalną tablicę z przykładowymi zadaniami, testowym modelem 
 
 ### 1. Agenci
 
-**Start → Agent** pozwala wybrać recenzenta lub workflow. W przykładzie agent sprawdza, co stanie się ze 100 sztukami rudy, jeśli huta pomieści tylko 20. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy.
+**Start → + Agent** pozwala wybrać recenzenta lub workflow. W przykładzie agent sprawdza, co stanie się ze 100 sztukami rudy, jeśli huta pomieści tylko 20. Audyt działa w trybie odczytu. „Automatyczny” pozostawia zwykły tryb pracy.
 
 <a href="docs/images/01-agenci.png"><img src="docs/images/01-agenci.png" width="500" alt="Wybór recenzenta Feature Completeness i dodatkowe pytanie o pojemność huty"></a>
 
@@ -174,7 +191,7 @@ Zobacz zaakceptowane propozycje bez blokujących zależności. Filtr wymaga nisk
 
 Wpisz pliki przy edycji karty. Tablica porównuje nazwy z polem Pliki, tytułem i opisem aktywnych zadań. Przy kolizji poczekaj, wybierz worktree albo świadomie uruchom mimo konfliktu. To ostrzeżenie o możliwym nakładaniu zmian. Nie monitoruje edytora ani niezapowiedzianych zmian.
 
-<a href="docs/images/07-konflikt.png"><img src="docs/images/07-konflikt.png" width="500" alt="Konflikt z zadaniem nr 5 w Factory.gd i zaznaczony osobny worktree"></a>
+<a href="docs/images/07-konflikt.png"><img src="docs/images/07-konflikt.png" width="500" alt="Konflikt z zadaniem nr 5 w Factory.gd i opcja kontynuowania"></a>
 
 ### 8. Przed i po
 
@@ -195,7 +212,7 @@ Agent MCP z rezerwacją może przesłać parę przez akcję `pair`. Dla zmian wi
 
 Zaznacz do 15 kart lub wybierz **Quick Wins → Uruchom serię**. Domyślnie działają dwa wątki, tylko przy niskim ryzyku, z zatrzymaniem kolejnych startów po trzech błędach. Każdy dostaje osobny worktree. Wyniki trafiają do Review, bez automatycznego scalenia. Wstrzymanie nie przerywa już rozpoczętych zadań. Na noc zostaw włączony jeden proces Board.cmd i komputer. Kolejka żyje w pamięci tego procesu.
 
-<a href="docs/images/09-kolejka.png"><img src="docs/images/09-kolejka.png" width="500" alt="Dwa zaznaczone zadania, limit dwóch wątków i trzech błędów"></a>
+<a href="docs/images/09-kolejka.png"><img src="docs/images/09-kolejka.png" width="500" alt="Wybór kart do kolejki z limitem dwóch wątków i trzech błędów"></a>
 
 ### 10. Niedokończone
 

@@ -1,3 +1,4 @@
+import { branchOf, submit, status } from "./cloud.mjs";
 import { history, measure } from "./performance.mjs";
 import { audit } from "./audit.mjs";
 import { queue } from "./queue.mjs";
@@ -50,7 +51,163 @@ db.exec(
   "CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY, project TEXT, content BLOB)",
 );
 db.exec("CREATE TABLE IF NOT EXISTS benchmarks(project TEXT,data TEXT)");
+db.exec(
+  "CREATE TABLE IF NOT EXISTS environments(project TEXT PRIMARY KEY, env TEXT NOT NULL)",
+);
+function config(project) {
+  const cwd = folderFor(project);
+  let valid = false;
+  try {
+    valid = !!directory(cwd);
+  } catch {}
+  const env =
+    db.prepare("SELECT env FROM environments WHERE project=?").get(project)
+      ?.env || "";
+  return { cwd, valid, env };
+}
+const internal = Symbol();
+const watching = new Set();
+function watch(project, id, key, cloudId) {
+  if (watching.has(cloudId)) return;
+  watching.add(cloudId);
+  let busy = false;
+  const timer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const t = run({ project }).tasks.find((x) => x.id === id);
+      if (t?.cloudId !== cloudId || t.status !== "In Progress") {
+        clearInterval(timer);
+        watching.delete(cloudId);
+        return;
+      }
+      const action = await status(cloudId);
+      if (action !== "note") {
+        run({
+          project,
+          id,
+          key,
+          agent: "Cloud",
+          action,
+          note:
+            action === "review"
+              ? "Wynik dostępny w Cloud."
+              : "Sprawdź zadanie w Cloud.",
+        });
+        clearInterval(timer);
+        watching.delete(cloudId);
+      }
+    } catch {
+    } finally {
+      busy = false;
+    }
+  }, 30000);
+  timer.unref();
+}
+for (const { project, data } of db
+  .prepare("SELECT project,data FROM boards")
+  .all()) {
+  for (const t of JSON.parse(data))
+    if (t.cloudId && t.key) watch(project, t.id, t.key, t.cloudId);
+}
 async function start(a) {
+  check(typeof a.project === "string" && a.project.trim(), "Podaj projekt");
+  const cfg = config(a.project);
+  if (a.op === "configure") {
+    const env = (a.env || "").trim();
+    check(!env || /^[a-zA-Z0-9_-]+$/.test(env), "Nieprawidłowe ID środowiska");
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      check(
+        a.previous === JSON.stringify(config(a.project)),
+        "Ustawienia zmienione. Odśwież tablicę.",
+      );
+      remember(a.project, a.cwd, true);
+      db.prepare("INSERT OR REPLACE INTO environments VALUES (?,?)").run(
+        a.project,
+        env,
+      );
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+    return config(a.project);
+  }
+  if (["start", "queueStart", "cloud"].includes(a.op)) {
+    check(
+      cfg.valid && cfg.cwd === a.cwd,
+      "Folder projektu zmieniony lub niedostępny. Otwórz ustawienia.",
+    );
+  }
+  if (a.op === "cloud") {
+    const { project, id, version } = a;
+    const board = run({ project }),
+      t = board.tasks.find((x) => x.id === id);
+    check(
+      t &&
+        !t.audit &&
+        cfg.env &&
+        cfg.env === a.env &&
+        a.branch &&
+        a.branch === branchOf(cfg.cwd),
+      "Sprawdź środowisko Cloud i aktualną gałąź.",
+    );
+    const agent = "Cloud",
+      args = { project, id, agent };
+    const { key } = run({
+      ...args,
+      version,
+      action: "claim",
+      [internal]: true,
+      isolated: true,
+      note: "Cloud · " + a.branch,
+    });
+    try {
+      const text = [
+        "Zadanie #" + id,
+        t.title,
+        t.details,
+        t.files,
+        board.decisions,
+        a.extra,
+        "Zweryfikuj wynik. Nie scalaj zmian.",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      const cloudId = await submit(cfg.env, a.branch, text);
+      run({
+        ...args,
+        key,
+        action: "note",
+        [internal]: true,
+        cloudId,
+        note: cloudId,
+      });
+      watch(project, id, key, cloudId);
+      return { cloudId };
+    } catch (e) {
+      run({ ...args, key, action: "block", note: e.message });
+      throw e;
+    }
+  }
+  if (a.op === "cloudReview") {
+    const t = JSON.parse(
+      db.prepare("SELECT data FROM boards WHERE project=?").get(a.project)
+        ?.data || "[]",
+    ).find((t) => t.id === a.id);
+    check(t?.cloudId && t.key, "Brak aktywnego zadania Cloud");
+    return run({
+      project: a.project,
+      id: t.id,
+      version: a.version,
+      key: t.key,
+      action: "review",
+      agent: "Ty",
+      note: "Ręcznie przekazano do oceny.",
+    });
+  }
+
   check(
     [
       "models",
@@ -123,8 +280,8 @@ async function start(a) {
   }
   const result = await launch({ ...a, review }, run);
   if (a.op === "models") result.reviewers = [...reviewers().keys()].sort();
-  if (a.op === "start") remember(a.project, a.cwd, true);
-  return { ...result, cwd: folderFor(a.project) };
+
+  return { ...result, ...cfg, branch: cfg.env ? branchOf(cfg.cwd) : "" };
 }
 const html = readFileSync(
   new URL("./board.html", import.meta.url),
@@ -132,7 +289,7 @@ const html = readFileSync(
 ).replace("/*studio*/", () =>
   readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
 );
-const uri = "ui://codex-tasks/board-v40";
+const uri = "ui://codex-tasks/board-v50";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
   "measure",
@@ -289,7 +446,7 @@ function run(a = {}) {
           "Zajęte lub czeka na zależności",
         );
         check(
-          thread,
+          thread || a[internal],
           "Odczytaj CODEX_THREAD_ID w powłoce bieżącego wątku lub użyj ID rozmowy nadrzędnej",
         );
         const overlap = conflicts(t, tasks);
@@ -309,6 +466,7 @@ function run(a = {}) {
           "Brak aktywnej rezerwacji",
         );
         check(note.trim(), "Dodaj opis wyniku lub przeszkody");
+        if (a[internal] && a.cloudId) t.cloudId = a.cloudId;
         t.status = names[{ note: 1, block: 2, review: 3, complete: 4 }[action]];
         if (action !== "note") delete t.key;
       }
@@ -322,6 +480,7 @@ function run(a = {}) {
       }
       if (action === "reopen") {
         t.status = names[0];
+        delete t.cloudId;
         delete t.key;
         delete t.agent;
         delete t.thread;
@@ -367,6 +526,7 @@ function run(a = {}) {
         at: new Date().toISOString(),
         note,
         commit,
+        cloudId: t.cloudId,
         thread: thread || t.thread,
         agent,
         status: t.status,
@@ -388,7 +548,7 @@ function run(a = {}) {
       projects,
       benchmarks: history(db, project),
       decisions: decisions(project),
-      cwd: folderFor(project),
+      ...config(project),
       selected: t?.id,
       key,
       tasks: tasks
@@ -474,6 +634,9 @@ const launcher = {
       op: {
         type: "string",
         enum: [
+          "configure",
+          "cloud",
+          "cloudReview",
           "models",
           "queueStart",
           "queueStop",
@@ -488,6 +651,8 @@ const launcher = {
       id: int,
       version: int,
       cwd: str,
+      env: str,
+      branch: str,
       model: str,
       effort: str,
       text: str,
@@ -517,7 +682,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.4.0" },
+        serverInfo: { name: "codex-tasks", version: "0.5.0" },
       };
     case "ping":
       return {};

@@ -267,10 +267,11 @@ async function batch(wins) {
       } else $("#resetQueue").onclick = () => batch([]).catch(fail);
       return;
     }
-    const { models, cwd } = await api({ op: "models" });
+    const { models, cwd, valid } = await api({ op: "models" });
+    if (!valid && target.isConnected) return settings(false, () => batch(wins));
     if (!target.isConnected) return;
     const list = wins?.length ? wins : tasks.filter(ready);
-    target.innerHTML = `<form><label>Folder<input required name="cwd" value="${esc(cwd)}"></label>
+    target.innerHTML = `<form>
  <label>Model<select name="model">${models.map((m) => '<option value="' + esc(m.id) + '" ' + (m.default ? "selected" : "") + ">" + esc(m.label) + "</option>").join("")}</select></label>
  <div class="pair"><label>Równocześnie<select name="parallel"><option>2</option><option>1</option></select></label><label>Stop po błędach<input required name="limit" type="number" value="3" min="1" max="15"></label></div>
  <label class="flag"><input type="checkbox" checked id="lowOnly">Tylko niskie ryzyko</label>
@@ -308,7 +309,7 @@ async function batch(wins) {
         await api({
           op: "queueStart",
           jobs,
-          cwd: form.get("cwd"),
+          cwd,
           model: form.get("model"),
           parallel: +form.get("parallel"),
           limit: +form.get("limit"),
@@ -484,3 +485,56 @@ function benchmarks() {
   };
 }
 addPanel("Wydajność", benchmarks);
+function settings(create = false, after) {
+  const current = create ? { cwd: "", valid: false, env: "" } : snapshot;
+  const previous = JSON.stringify({
+    cwd: current.cwd,
+    valid: current.valid,
+    env: current.env,
+  });
+  panel(
+    create ? "Nowy projekt" : project,
+    `<form>
+ ${create ? '<label>Nazwa<input id="name" required autofocus></label>' : ""}
+ <label>Folder gry<input id="path" required placeholder="D:\\Gry\\Projekt" value="${esc(current.cwd)}"></label>
+ ${!create && !current.valid ? "<p>Wskaż istniejący folder gry.</p>" : ""}
+ <details ${current.env ? "open" : ""}><summary>Codex Cloud</summary><label>ID środowiska<input id="env" value="${esc(current.env)}"></label></details>
+ <footer><button class="primary">Zapisz</button></footer></form>`,
+  );
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const name = create ? $("#name").value.trim() : project;
+      if (create && (snapshot.projects.includes(name) || name === project))
+        throw Error("Projekt już istnieje.");
+      await api({
+        op: "configure",
+        project: name,
+        cwd: $("#path").value.trim(),
+        env: $("#env").value.trim(),
+        previous,
+      });
+      modal.close();
+      project = name;
+      previousViewReset();
+      await load();
+      if (after) await after();
+    } catch (err) {
+      fail(err);
+    }
+  };
+}
+function previousViewReset() {
+  previous = "";
+  $("#areas").value = "";
+  $("#query").value = "";
+}
+$("#settings").onclick = () => settings();
+$("#newProject").onclick = () => settings(true);
+function cloudLink(id) {
+  return /^task_[a-zA-Z0-9_-]+$/.test(id)
+    ? '<a target="_blank" rel="noopener" href="https://chatgpt.com/codex/tasks/' +
+        id +
+        '">Otwórz Cloud ↗</a>'
+    : "";
+}
