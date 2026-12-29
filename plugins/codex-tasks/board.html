@@ -539,7 +539,7 @@
         const { models, cwd, reviewers = [] } = await api({ op: "models" });
         if (!go.isConnected) return;
         if (cwd && $("#cwd").value === (pref.cwd || "")) $("#cwd").value = cwd;
-        $("#reviewLabel").hidden = !reviewers.length;
+        $("#reviewLabel").hidden = !!t.audit || !reviewers.length;
         for (const x of reviewers)
           $("#reviewer").add(
             new Option(x.replaceAll("-", " ") + " · audyt", x),

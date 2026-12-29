@@ -168,6 +168,7 @@ function followup(t) {
 }
 function ready(t) {
   return (
+    !t.audit &&
     t.status === "To Do" &&
     t.depends.every(
       (i) => tasks.find((x) => x.id === i)?.status === "Completed",
@@ -198,14 +199,12 @@ addPanel("Quick Wins", () => {
       .join("") || "Brak gotowych kart o niskim ryzyku i pewności ≥ 85%.",
   );
   if (list.length)
-    modal
-      .querySelector("header")
-      .after(
-        Object.assign(document.createElement("button"), {
-          textContent: "Uruchom serię",
-          onclick: () => batch(list.slice(0, 15)),
-        }),
-      );
+    modal.querySelector("header").after(
+      Object.assign(document.createElement("button"), {
+        textContent: "Uruchom serię",
+        onclick: () => batch(list.slice(0, 15)),
+      }),
+    );
   for (const b of modal.querySelectorAll("[data-win]"))
     b.onclick = () => {
       modal.close();
@@ -295,12 +294,10 @@ async function batch(wins) {
     $("form").onsubmit = async (e) => {
       e.preventDefault();
       const form = new FormData(e.target);
-      const jobs = form
-        .getAll("ids")
-        .map((id) => ({
-          id: +id,
-          version: list.find((t) => t.id === +id).history.length,
-        }));
+      const jobs = form.getAll("ids").map((id) => ({
+        id: +id,
+        version: list.find((t) => t.id === +id).history.length,
+      }));
       if (!jobs.length || jobs.length > 15)
         return fail(Error("Wybierz 1–15 zadań."));
       try {
@@ -322,3 +319,26 @@ async function batch(wins) {
   await status();
 }
 addPanel("Kolejka", () => batch());
+addPanel("Niedokończone", () => {
+  panel(
+    "Audyt gry",
+    '<form><label>Ostatnie commity<input type="number" min="1" max="100" required value="30"></label><button class="primary">Przygotuj audyt</button></form>',
+  );
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const audit = +$("form input").value;
+      const { selected } = await change("add", null, {
+        audit,
+        title: "Audyt niedokończonych funkcji · " + audit + " commitów",
+        area: "Audyt",
+        details:
+          "Porównaj aktualny kod, TODO, FIXME i zakończone zadania. Tylko odczyt.",
+      });
+      modal.close();
+      await startCard(tasks.find((t) => t.id === selected));
+    } catch (e) {
+      fail(e);
+    }
+  };
+});

@@ -134,3 +134,7 @@ Otwórz Review lub Completed, dodaj dwa zrzuty tej samej sceny i przesuń suwak.
 ### 9. Kolejka
 
 Zaznacz do 15 kart lub wybierz **Quick Wins → Uruchom serię**. Domyślnie działają dwa wątki, tylko przy niskim ryzyku, z zatrzymaniem kolejnych startów po trzech błędach. Każdy dostaje osobny worktree. Wyniki trafiają do Review, bez automatycznego scalenia. Wstrzymanie nie przerywa już rozpoczętych zadań. Na noc zostaw włączony jeden proces Board.cmd i komputer. Kolejka żyje w pamięci tego procesu.
+
+### 10. Niedokończone
+
+Wybierz 1–100 commitów i uruchom audyt. Agent dostaje skrócony log z nazwami plików, znaczniki TODO/FIXME i statusy ostatnich 150 kart. Weryfikuje je w kodzie w trybie odczytu. Propozycje z raportu trafiają do Inbox.

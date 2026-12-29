@@ -178,6 +178,8 @@ export async function launch(a, run, open = connect, onEnd = () => {}) {
       throw Error("Niedostępny model lub poziom myślenia");
     const tasks = run({ project }).tasks;
     const task = tasks.find((x) => x.id === id);
+    if (task?.audit && !a.review)
+      throw Error("Uruchom audyt osobno w trybie odczytu.");
     if (!task || task.status !== "To Do" || task.history.length !== version)
       throw Error("Karta zmieniona. Odśwież tablicę.");
     if (

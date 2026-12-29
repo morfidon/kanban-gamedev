@@ -1,3 +1,4 @@
+import { audit } from "./audit.mjs";
 import { queue } from "./queue.mjs";
 import { conflicts, questions } from "./checks.mjs";
 import { attach, revision } from "./media.mjs";
@@ -92,7 +93,20 @@ async function start(a) {
   if (["queueStart", "queueStop", "queueStatus"].includes(a.op))
     return queue(a, run, launch);
 
-  const result = await launch({ ...a, review: brief(a.reviewer) }, run);
+  let review = brief(a.reviewer);
+  if (a.op === "start") {
+    const board = run({ project: a.project });
+    const t = board.tasks.find((t) => t.id === a.id);
+    if (t?.audit)
+      review =
+        audit(directory(a.cwd), t.audit) +
+        "\nKarty do porównania:\n" +
+        board.tasks
+          .slice(-150)
+          .map((x) => [x.status, x.title].join(" · "))
+          .join("\n");
+  }
+  const result = await launch({ ...a, review }, run);
   if (a.op === "models") result.reviewers = [...reviewers().keys()].sort();
   if (a.op === "start") remember(a.project, a.cwd, true);
   return { ...result, cwd: folderFor(a.project) };
@@ -207,6 +221,13 @@ function run(a = {}) {
             : {}),
           history: [],
         };
+        if (a.audit) {
+          check(
+            Number.isInteger(a.audit) && a.audit > 0 && a.audit <= 100,
+            "1–100",
+          );
+          t.audit = a.audit;
+        }
         if (a.image) t.photo = attach(db, project, a.image);
         tasks.push(t);
       } else if (action === "claim" && id == null) {
@@ -380,6 +401,7 @@ const tools = [
         before: str,
         after: str,
         files: str,
+        audit: int,
         source: int,
         priority: int,
         risk: str,
