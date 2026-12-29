@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -37,6 +37,7 @@ const rows = Array.from({ length: size }, (_, i) => {
 });
 db.prepare("INSERT INTO boards VALUES (?,?)").run("Game", JSON.stringify(rows));
 db.close();
+const serverStart = performance.now();
 const server = spawn(
   process.execPath,
   ["plugins/codex-tasks/tasks.mjs", "--web"],
@@ -56,6 +57,7 @@ try {
     }),
   ]);
   assert.equal(url, "http://127.0.0.1:47631");
+  const startupMs = Math.round(performance.now() - serverStart);
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
   });
@@ -73,12 +75,21 @@ try {
   });
   await p.goto(url);
   await p.waitForSelector("main section");
-  console.log(
-    "first board ms",
-    await p.evaluate(() => Math.round(performance.now())),
-    "articles",
-    await p.locator("article").count(),
-  );
+  const timing = await p.evaluate(() => {
+    const request = performance.getEntriesByName(location.origin + "/api")[0];
+    const visible = performance.now();
+    return {
+      boardMs: Math.round(visible),
+      requestMs: Math.round(request.duration),
+      afterResponseMs: Math.round(visible - request.responseEnd),
+      bytes: request.decodedBodySize,
+    };
+  });
+  console.log({
+    startupWithMigrationMs: startupMs,
+    ...timing,
+    articles: await p.locator("article").count(),
+  });
   assert.equal(
     await p.evaluate(() => tasks.find((t) => t.id === 1701).eventCount),
     2,
@@ -149,6 +160,28 @@ try {
     };
   });
   console.log(measurements);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      [
+        "### " + size + " cards · " + process.env.GITHUB_SHA?.slice(0, 7),
+        "| Server with migration | First board | HTTP | After response | First search | Median filter | Max timer gap |",
+        "|---:|---:|---:|---:|---:|---:|---:|",
+        "| " +
+          [
+            startupMs,
+            timing.boardMs,
+            timing.requestMs,
+            timing.afterResponseMs,
+            measurements.cold,
+            measurements.filterMs,
+            measurements.maxGap,
+          ].join(" ms | ") +
+          " ms |",
+        "",
+      ].join("\n"),
+    );
+  }
   assert.equal(measurements.idleBytes, 0);
   if (process.env.BUDGET) {
     assert(measurements.filterMs < (size > 12000 ? 300 : 150), "Filter median");
