@@ -1043,6 +1043,32 @@ if (process.argv.includes("--web")) {
   const instance = randomUUID();
   const version = db.prepare("PRAGMA data_version");
   const changes = db.prepare("SELECT total_changes() AS n");
+  const listeners = new Set();
+  const signal = () =>
+    [instance, version.get().data_version, changes.get().n].join(".");
+  let lastSignal,
+    heartbeat = 0;
+  // One watcher for all tabs, including writes from independent MCP processes.
+  setInterval(() => {
+    if (!listeners.size) return;
+    try {
+      const next = signal();
+      const ping = ++heartbeat % 40 === 0;
+      if (next === lastSignal && !ping) return;
+      for (const client of listeners) {
+        if (client.writableNeedDrain) {
+          client.destroy();
+          continue;
+        }
+        client.write(
+          next === lastSignal ? ": keepalive\n\n" : "data: " + next + "\n\n",
+        );
+      }
+      lastSignal = next;
+    } catch {
+      for (const client of listeners) client.destroy();
+    }
+  }, 400).unref();
   function boardTag(project) {
     return [
       instance,
@@ -1060,6 +1086,21 @@ if (process.argv.includes("--web")) {
     res.setHeader("Cache-Control", "no-store");
     try {
       check(req.headers.host === host, "Host");
+      if (req.method === "GET" && req.url === "/events") {
+        check(
+          !req.headers.origin || req.headers.origin === "http://" + host,
+          "Origin",
+        );
+        const initialSignal = signal();
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          Connection: "keep-alive",
+        });
+        listeners.add(res);
+        res.once("close", () => listeners.delete(res));
+        res.write("retry: 3000\ndata: " + initialSignal + "\n\n");
+        return;
+      }
       if (req.method === "GET" && req.url === "/") {
         res.setHeader("Content-Type", "text/html;charset=utf-8");
         return res.end(

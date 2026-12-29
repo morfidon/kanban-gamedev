@@ -1888,6 +1888,47 @@
         show();
       }
     });
+    let stream,
+      dirty = false;
+    function available() {
+      return (
+        !dragged &&
+        (!modal.open || $("#ideaDetail")) &&
+        (!document.hidden || pref("sound") === "1")
+      );
+    }
+    function flush() {
+      if (!dirty || !available()) return;
+      dirty = false;
+      load();
+    }
+    function connectEvents() {
+      if (embed || !window.EventSource || stream) return;
+      try {
+        stream = new EventSource("/events");
+        stream.onmessage = (e) => {
+          if (!cachedTag?.startsWith(e.data + ".")) {
+            dirty = true;
+            flush();
+          }
+        };
+        stream.onerror = () => {
+          dirty = true;
+        };
+      } catch {
+        stream = null;
+      }
+    }
+    window.addEventListener("pagehide", () => {
+      stream?.close();
+      stream = null;
+    });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) connectEvents();
+    });
+    modal.addEventListener("close", flush);
+    document.addEventListener("dragend", flush);
+    document.addEventListener("visibilitychange", flush);
     async function start() {
       if (!fromFolder)
         try {
@@ -1909,14 +1950,20 @@
         );
       }
       await load();
+      connectEvents();
       setInterval(
         () => {
+          if (!available()) return;
           if (
-            !dragged &&
-            (!modal.open || $("#ideaDetail")) &&
-            (!document.hidden || pref("sound") === "1")
-          )
+            embed ||
+            stream?.readyState !== 1 ||
+            dirty ||
+            document.body.classList.contains("offline") ||
+            lastDay !== new Date().toLocaleDateString("pl")
+          ) {
+            dirty = false;
             load();
+          } else updateClocks();
         },
         embed ? 15000 : 3000,
       );
