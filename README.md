@@ -1,8 +1,8 @@
-# Kanban GameDev · 0.6.0
+# Kanban GameDev · 0.7.0
 
 Lokalna tablica zadań dla Ciebie i agentów Codexa. Kliknij **Start** na karcie albo napisz w rozmowie **„Zrób najpilniejsze zadanie z To Do”**. Do rozmowy wrócisz z karty przez **Otwórz wątek**, również po zakończeniu pracy.
 
-[**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
+[**Pobierz ZIP**](https://github.com/morfidon/kanban-gamedev/archive/refs/heads/main.zip) · [Instalacja](#instalacja-na-windowsie) · [Pomysły](#pomysły-i-burza-mózgów) · [12 funkcji](#narzędzia-do-pracy-nad-grą) · [Skróty](#skróty) · [Polecenia](#co-napisać-w-codexie) · [Aktualizacja](#aktualizacja)
 
 ![Tablica z przykładowymi zadaniami gry i przyciskiem Start](preview.png)
 
@@ -37,6 +37,18 @@ Kliknij **+ Projekt** i wybierz grę z listy albo wpisz część nazwy lub ście
 - **Worktree** tej samej gry prowadzą do tablicy głównego repo. Osobne katalogi z `project.godot` mają własne tablice.
 - **Powrót do pracy.** Przeglądarka pamięta ostatnią tablicę. Folder przekazany przez Codexa lub przeciągnięty na Board.cmd ma pierwszeństwo.
 - **Brakuje gry?** Kliknij **+ Inny folder** i wpisz ścieżkę. Ustawienia istniejącej tablicy otworzysz przez **⚙**.
+
+## Pomysły i burza mózgów
+
+Naciśnij **I**, wpisz „A gdyby z jaskini było widać następną planetę?” i wciśnij **Enter**. Pomysł zapisze się od razu w osobnym rzędzie nad zadaniami. Nie zmieni postępu gry. Agent pobierający zadanie z To Do go pominie.
+
+- **Kategoria AI** domyślnie grupuje notatki według tematu. Kliknij treść i **Edytuj**, żeby poprawić kategorię lub wpisać własną. Gwiazdką wyróżnisz ulubione pomysły. Z archiwum możesz je przywrócić.
+- **Rozwiń** proponuje mały prototyp, pełną wersję i alternatywę. Każdy wariant ma test w grze. Wybierz **Połącz z innym pomysłem**, żeby poszukać wspólnej mechaniki. Druga notatka pozostanie na tablicy.
+- **→ To Do** przenosi oryginał lub wybrany wariant. Karta zachowuje numer i pierwotny pomysł. Uruchomienie agenta wymaga osobnego kroku.
+
+<img src="docs/images/ideas.png" width="480" alt="Trzy warianty pomysłu z testami w grze">
+
+Na zrzucie widać przykładową odpowiedź testową. Funkcje AI korzystają z zalogowanego Codex CLI i zużywają limit konta. Przy sortowaniu model otrzymuje treść notatek, ich numery i listę kategorii. Przy rozwijaniu dostaje pomysł, ewentualną drugą notatkę i decyzje projektowe. Wyłącz **Kategoria AI**, żeby zapisywać pomysły bez automatycznego wysyłania. Gdy AI nie odpowie, notatka pozostanie na tablicy.
 
 ## Jak uruchomić zadanie
 
@@ -86,6 +98,7 @@ Oba zadania zaczynają od tego samego commita, jeśli między startami nie zmien
 
 | Klawisz | Działanie |
 |---|---|
+| `I` | Wpisz pomysł, zatwierdź Enterem |
 | `N` | Nowe zadanie |
 | `/` | Szukaj po tytule, agencie lub commicie |
 | `Ctrl + Enter` lub `⌘ + Enter` | Uruchom wątek z formularza |

@@ -92,6 +92,59 @@ try {
   console.log(
     "PASS Inbox, deduplication, file conflicts, contextual checks, benchmark isolation",
   );
+  const thought = { project: "Ideas", id: 1 };
+  await a({
+    project: "Ideas",
+    action: "idea",
+    title: "Planeta na niebie",
+    auto: false,
+  });
+  assert.equal(
+    (await b({ project: "Ideas", action: "claim", thread })).isError,
+    true,
+  );
+  await b({ ...thought, action: "categorize", area: "Eksploracja" });
+  assert.equal(
+    (await a({ ...thought, action: "promote", version: 1 })).isError,
+    true,
+  );
+  await a({ ...thought, action: "archiveIdea" });
+  assert.equal((await b({ ...thought, action: "promote" })).isError, true);
+  await a({ ...thought, action: "restoreIdea" });
+  await a({ ...thought, action: "promote" });
+  const promoted = (await b({ project: "Ideas" })).tasks[0];
+  assert.equal(promoted.status, "To Do");
+  assert.equal(promoted.area, "Eksploracja");
+  assert.equal(promoted.title, promoted.original);
+  const { makeIdeas, cleanVariants } =
+    await import("./plugins/codex-tasks/ideas.mjs");
+  assert.throws(() => cleanVariants([{}]));
+  const classified = [];
+  const schedule = makeIdeas(
+    () => ({
+      tasks: [1, 2].map((id) => ({
+        id,
+        title: "Test",
+        status: "Idea",
+        history: [{}],
+        pendingAI: "sort",
+      })),
+    }),
+    (r) => classified.push(r),
+    async () => ({
+      categories: [
+        { id: 1, area: "Audio" },
+        { id: 2, area: "Bogus" },
+      ],
+    }),
+  );
+  schedule("Ideas");
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  assert.equal(classified[0].area, "Audio");
+  assert.equal(classified[1].failed, true);
+  console.log(
+    "PASS ideas, claim isolation, stale revisions, archive, promotion, classification",
+  );
   const board = (await a({}, "tools/list")).tools[0];
   assert.equal(board._meta["openai/ui"].entrypoints[0].type, "global");
   assert.match(

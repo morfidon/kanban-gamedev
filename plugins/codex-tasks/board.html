@@ -339,6 +339,87 @@
     #manual {
       margin-top: 12px;
     }
+    #ideas {
+      background: #161b24;
+      border: 1px solid #293546;
+      padding: 12px 16px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+    #ideas summary {
+      color: #f3f5ff;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    #ideas summary small {
+      margin-left: 10px;
+    }
+    #captureIdea,
+    #ideaControls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    #thought {
+      min-width: 145px;
+      flex: 1;
+    }
+    #ideaGroups {
+      display: flex;
+      overflow: auto;
+      gap: 12px;
+      scroll-snap-type: x proximity;
+    }
+    .ideaGroup {
+      flex: 1 0 min(255px, 100%);
+      min-width: 0;
+      max-height: 320px;
+      overflow: auto;
+      margin-top: 16px;
+      scroll-snap-align: start;
+    }
+    .ideaGroup h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #a6d8ff;
+    }
+    .thought {
+      background: #212b39;
+      border: 1px solid #334052;
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 7px;
+    }
+    #ideas button,
+    #ideaDetail button,
+    #ideaFilter {
+      font-size: 13px;
+      padding: 6px 10px;
+    }
+    #ideas .ideaText {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: 0;
+      padding: 0 0 8px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 15px;
+    }
+    .thought div {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+    }
+    .thought div button:last-child {
+      color: #7ee8c2;
+    }
+    #ideas [hidden] {
+      display: none;
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -365,6 +446,27 @@
   </nav>
   <p id="error" role="alert"></p>
   <header id="panels" style="margin-bottom: 16px; gap: 6px"></header>
+  <details id="ideas" open>
+    <summary>Pomysły <small id="ideasCount">0</small></summary>
+    <form id="captureIdea">
+      <input
+        id="thought"
+        required
+        maxlength="3000"
+        placeholder="Co by było, gdyby… (I)"
+        aria-label="Pomysł"
+      /><label
+        class="flag"
+        title="Codex dobierze kategorię. Używa limitu konta."
+        ><input type="checkbox" checked id="autoIdeas" />Kategoria AI</label
+      ><button class="primary" id="saveIdea">Dodaj</button>
+    </form>
+    <div id="ideaControls" hidden>
+      <select id="ideaFilter" aria-label="Kategoria"></select
+      ><button id="archive">Archiwum</button>
+    </div>
+    <div id="ideaGroups"></div>
+  </details>
   <main></main>
   <dialog></dialog>
   <div id="notice" role="status"></div>
@@ -462,7 +564,9 @@
       if (previous === state) return;
       previous = state;
       $("#error").textContent = "";
-      tasks = r.tasks;
+      tasks = r.tasks.filter(
+        (t) => !["Idea", "ArchivedIdea"].includes(t.status),
+      );
       $("#panels button").textContent =
         "Inbox · " + tasks.filter((t) => t.status === "Inbox").length;
       studioDraw(r);
@@ -489,6 +593,7 @@
         : "";
     }
     function render() {
+      renderIdeas();
       const list = tasks.filter(
         (t) =>
           (!feature || feature === t.feature) &&
@@ -597,7 +702,7 @@
       const go = $("#go"),
         model = $("#model"),
         effort = $("#effort"),
-        form = $("form");
+        form = modal.querySelector("form");
       $("#cancel").onclick = () => modal.close();
       form.onsubmit = (e) => e.preventDefault();
       form.onkeydown = (e) => {
@@ -873,7 +978,7 @@
         $("footer").append(b);
       }
       if ($("#ok")) $("#ok").onclick = () => save("approve");
-      $("form").onsubmit = (e) => {
+      modal.querySelector("form").onsubmit = (e) => {
         e.preventDefault();
         if (!edit) return;
         const f = Object.fromEntries(new FormData(e.target));
@@ -915,6 +1020,11 @@
         e.target.matches("input,textarea,select,button")
       )
         return;
+      if (e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        ideasBox.open = true;
+        ideaInput.focus();
+      }
       if (e.key === "/") {
         e.preventDefault();
         $("#query").focus();
@@ -932,7 +1042,7 @@
       if (embed) {
         await send("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "Codex Tasks", version: "0.6.0" },
+          appInfo: { name: "Codex Tasks", version: "0.7.0" },
           appCapabilities: {},
         });
         parent.postMessage(
@@ -947,12 +1057,13 @@
       await load();
       setInterval(
         () => {
-          if (!modal.open && !document.hidden) load();
+          if ((!modal.open || $("#ideaDetail")) && !document.hidden) load();
         },
         embed ? 15000 : 3000,
       );
     }
     /*studio*/
+    /*ideas*/
     start().catch(fail);
   </script>
 </html>

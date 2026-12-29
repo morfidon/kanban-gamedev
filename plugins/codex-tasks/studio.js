@@ -80,7 +80,7 @@ addPanel("Decyzje", () => {
       '</textarea></label><footer><button class="primary">Zapisz</button></footer></form>',
   );
   $("textarea").required = false;
-  $("form").onsubmit = async (e) => {
+  modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
       await api({
@@ -124,7 +124,7 @@ function playtest() {
     "Playtest",
     '<form><input id="observation" autofocus required placeholder="Co się stało?" style="width:100%"><p><input id="screen" type="file" accept="image/png,image/jpeg"></p><footer><button class="primary">Zapisz</button></footer></form>',
   );
-  $("form").onsubmit = async (e) => {
+  modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
       const file = $("#screen").files[0];
@@ -167,7 +167,7 @@ function followup(t) {
   }
   if (box.children.length) {
     box.insertAdjacentHTML("afterbegin", "<h3>Co jeszcze sprawdzić?</h3>");
-    $("form").after(box);
+    modal.querySelector("form").after(box);
   }
 }
 function ready(t) {
@@ -220,7 +220,7 @@ function comparison(t) {
   box.open = !!t.pair;
   box.innerHTML =
     '<summary>Przed / po</summary><div id="compare"></div><div class="pair"><label>Przed<input type="file" id="before" accept="image/png,image/jpeg"></label><label>Po<input type="file" id="after" accept="image/png,image/jpeg"></label></div><button id="pair">Porównaj</button>';
-  $("form").after(box);
+  modal.querySelector("form").after(box);
   $("#pair").onclick = async () => {
     try {
       const files = [$("#before"), $("#after")].map((e) => e.files[0]);
@@ -296,7 +296,7 @@ async function batch(wins) {
     }
     choices();
     $("#lowOnly").onchange = choices;
-    $("form").onsubmit = async (e) => {
+    modal.querySelector("form").onsubmit = async (e) => {
       e.preventDefault();
       const form = new FormData(e.target);
       const jobs = form.getAll("ids").map((id) => ({
@@ -329,10 +329,10 @@ addPanel("Niedokończone", () => {
     "Audyt gry",
     '<form><label>Ostatnie commity<input type="number" min="1" max="100" required value="30"></label><button class="primary">Przygotuj audyt</button></form>',
   );
-  $("form").onsubmit = async (e) => {
+  modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
-      const audit = +$("form input").value;
+      const audit = +modal.querySelector("form input").value;
       const { selected } = await change("add", null, {
         audit,
         title: "Audyt niedokończonych funkcji · " + audit + " commitów",
@@ -470,7 +470,7 @@ function benchmarks() {
       '<label>Karta #<input name="id" type="number" min="1"></label><label>Commit<input name="commit" placeholder="Bieżący"></label></div><footer><button class="primary">Zapisz pomiar</button></footer></form>' +
       rows.join(""),
   );
-  $("form").onsubmit = async (e) => {
+  modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     const fields = Object.fromEntries(new FormData(e.target));
     for (const k of [...Object.keys(metrics), "id"])
@@ -501,7 +501,7 @@ function settings(create = false, after) {
  <details ${current.env ? "open" : ""}><summary>Codex Cloud</summary><label>ID środowiska<input id="env" value="${esc(current.env)}"></label></details>
  <footer><button class="primary">Zapisz</button></footer></form>`,
   );
-  $("form").onsubmit = async (e) => {
+  modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     try {
       const name = create ? $("#name").value.trim() : project;

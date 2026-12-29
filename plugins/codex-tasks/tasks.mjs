@@ -1,3 +1,4 @@
+import { makeIdeas } from "./ideas.mjs";
 import { recent, selectProject } from "./recent.mjs";
 import { branchOf, submit, status } from "./cloud.mjs";
 import { history, measure } from "./performance.mjs";
@@ -286,15 +287,29 @@ async function start(a) {
 
   return { ...result, ...cfg, branch: cfg.env ? branchOf(cfg.cwd) : "" };
 }
-const html = readFileSync(
-  new URL("./board.html", import.meta.url),
-  "utf8",
-).replace("/*studio*/", () =>
-  readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
-);
-const uri = "ui://codex-tasks/board-v60";
+const html = readFileSync(new URL("./board.html", import.meta.url), "utf8")
+  .replace("/*ideas*/", () =>
+    readFileSync(new URL("./ideas.js", import.meta.url), "utf8"),
+  )
+  .replace("/*studio*/", () =>
+    readFileSync(new URL("./studio.js", import.meta.url), "utf8"),
+  );
+const uri = "ui://codex-tasks/board-v70";
 const mimeType = "text/html;profile=mcp-app";
+const scheduleIdeas = makeIdeas(
+  (project) => run({ project }),
+  (a) => run({ ...a, action: "ideaResult", agent: "Codex", [internal]: true }),
+);
 const actions = [
+  "idea",
+  "categorize",
+  "sortIdea",
+  "expandIdea",
+  "promote",
+  "archiveIdea",
+  "restoreIdea",
+  "starIdea",
+  "editIdea",
   "measure",
   "pair",
   "suggest",
@@ -339,7 +354,11 @@ function run(a = {}) {
       folderFor(project),
       run({ project }).tasks,
     );
-  if (action) check(actions.includes(action), "Nieznana akcja");
+  if (action)
+    check(
+      actions.includes(action) || (action === "ideaResult" && a[internal]),
+      "Nieznana akcja",
+    );
   for (const v of [agent, note, title, area, details, commit, thread])
     check(typeof v === "string", "Oczekiwano tekstu");
   check(
@@ -357,7 +376,7 @@ function run(a = {}) {
     let t = find(id),
       key;
     if (action) {
-      if (action === "add" || action === "suggest") {
+      if (action === "add" || action === "suggest" || action === "idea") {
         const suggestion = action === "suggest";
         if (suggestion) {
           const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -404,6 +423,17 @@ function run(a = {}) {
             : {}),
           history: [],
         };
+        if (action === "idea") {
+          check(
+            title.trim().length <= 3000,
+            "Pomysł może mieć do 3000 znaków.",
+          );
+          t.status = "Idea";
+          t.original = title.trim();
+          t.title = t.original;
+          t.area = a.area?.trim() || "Bez kategorii";
+          if (!a.area?.trim() && a.auto !== false) t.pendingAI = "sort";
+        }
         if (a.audit) {
           check(
             Number.isInteger(a.audit) && a.audit > 0 && a.audit <= 100,
@@ -428,6 +458,92 @@ function run(a = {}) {
         check(
           t.history.length === a.version,
           "Karta zmieniona. Odśwież widok.",
+        );
+      if (action === "restoreIdea") {
+        check(t.status === "ArchivedIdea", "Pomysł nie jest w archiwum");
+        t.status = "Idea";
+      } else if (t.status === "Idea" || t.status === "ArchivedIdea") {
+        check(
+          t.status === "Idea" &&
+            [
+              "idea",
+              "categorize",
+              "sortIdea",
+              "expandIdea",
+              "promote",
+              "archiveIdea",
+              "starIdea",
+              "editIdea",
+              "ideaResult",
+            ].includes(action),
+          "Pomysł nie jest zadaniem",
+        );
+        if (action !== "idea") {
+          delete t.pendingAI;
+          delete t.aiError;
+        }
+        if (action === "editIdea") {
+          check(a.area?.trim() && area.length <= 60, "Podaj kategorię");
+          t.area = area.trim();
+          if (t.title !== title.trim()) {
+            delete t.variants;
+            delete t.companion;
+          }
+          check(title.trim() && title.length <= 3000, "Sprawdź treść pomysłu");
+          t.title = title.trim();
+        }
+        if (action === "starIdea") t.star = !t.star;
+        if (action === "archiveIdea") t.status = "ArchivedIdea";
+        if (action === "categorize") {
+          check(a.area?.trim() && area.length <= 60, "Podaj kategorię");
+          t.area = area.trim();
+        }
+        if (action === "sortIdea") t.pendingAI = "sort";
+        if (action === "expandIdea") {
+          if (a.source) {
+            const other = find(a.source);
+            check(
+              other?.status === "Idea" && other !== t,
+              "Wybierz aktywny pomysł",
+            );
+            t.companion = other.title;
+          } else delete t.companion;
+          delete t.variants;
+          t.pendingAI = "expand";
+        }
+        if (action === "ideaResult") {
+          if (a.failed) t.aiError = true;
+          else if (a.variants) t.variants = a.variants;
+          else t.area = area;
+        }
+        if (action === "promote") {
+          if (a.variant != null) {
+            const chosen = t.variants?.[a.variant];
+            check(Number.isInteger(a.variant) && chosen, "Wybierz wariant");
+            t.title = chosen.title;
+            t.details = [
+              chosen.details,
+              ...(t.companion ? ["Drugi pomysł · " + t.companion] : []),
+              "Test w grze · " + chosen.test,
+              "Pierwotny pomysł · " + t.original,
+            ].join("\n\n");
+          }
+          t.status = names[0];
+          if (t.area === "Bez kategorii") t.area = "Gameplay";
+        }
+      } else
+        check(
+          ![
+            "ideaResult",
+            "categorize",
+            "sortIdea",
+            "expandIdea",
+            "promote",
+            "archiveIdea",
+            "starIdea",
+            "editIdea",
+          ].includes(action),
+          "Karta nie jest pomysłem",
         );
       if (["accept", "reject", "comment"].includes(action)) {
         check(t.status === "Inbox", "Propozycja już rozpatrzona");
@@ -546,6 +662,7 @@ function run(a = {}) {
       .all()
       .map((r) => r.project);
     db.exec("COMMIT");
+    if (action && t?.pendingAI) scheduleIdeas(project);
     return {
       project,
       projects,
@@ -582,11 +699,13 @@ const tools = [
   {
     name: "task",
     description:
-      "measure records actual scenario, optional id/commit, fps, low (1%), ram (MB), draw calls. suggest to Inbox with details containing evidence and steps, risk/impact low|medium|high, confidence 0-100 and difficulty 1-10. Only accept or reject at user request. add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
+      "idea stores a loose thought outside To Do. Supply area or omit for automatic classification. expandIdea creates 3 variants. promote only at user request (optional variant 0-2). measure records actual scenario, optional id/commit, fps, low (1%), ram (MB), draw calls. suggest to Inbox with details containing evidence and steps, risk/impact low|medium|high, confidence 0-100 and difficulty 1-10. Only accept or reject at user request. add to queue. claim with real thread UUID and optional id or area, returns private key for note/block/review/complete with note. Only approve or reopen on human request. edit replaces title, details, area, priority.",
     inputSchema: {
       type: "object",
       required: ["action"],
       properties: {
+        auto: { type: "boolean" },
+        variant: int,
         action: { enum: actions, type: "string" },
         project: str,
         id: int,
@@ -687,7 +806,7 @@ async function rpc({ method, params: p }) {
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.6.0" },
+        serverInfo: { name: "codex-tasks", version: "0.7.0" },
       };
     case "ping":
       return {};
