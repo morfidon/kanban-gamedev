@@ -1162,6 +1162,7 @@
       if (embed) return { data: await api({}) };
       const headers = { "Content-Type": "application/json" };
       headers["X-Delta"] = "1";
+      if (!pref("query") && !away) headers["X-Archive"] = "lazy";
       if (
         snapshot.project === project &&
         cachedTag &&
@@ -1350,7 +1351,33 @@
         ? '<a href="codex://threads/' + esc(id) + '">Otwórz wątek</a>'
         : "";
     }
+    let hydration;
+    function hydrate(t, events) {
+      if (!t.eventCount) return;
+      if (!events || events.length < t.eventCount)
+        throw Error("Niepełna historia #" + t.id);
+      t.history = events.slice(0, t.eventCount);
+      delete t.eventCount;
+      searchIndex.delete(t);
+      lastFilter = null;
+    }
     function render() {
+      if ($("#query").value && tasks.some((t) => t.eventCount)) {
+        if (hydration?.rows === tasks) return hydration.promise;
+        const rows = tasks;
+        const promise = callApi({ historyOnly: true })
+          .then((events) => {
+            if (tasks !== rows) return;
+            for (const t of rows) if (t.eventCount) hydrate(t, events[t.id]);
+            repaint(paintBoard);
+          })
+          .catch(fail)
+          .finally(() => {
+            if (hydration?.rows === rows) hydration = null;
+          });
+        hydration = { rows, promise };
+        return promise;
+      }
       repaint(paintBoard);
     }
     const positions = new Map(),
@@ -1737,7 +1764,24 @@
       }
     });
 
-    function show(t) {
+    let selection = 0;
+    async function show(t) {
+      const current = ++selection;
+      if (t?.eventCount) {
+        try {
+          const events = await callApi({ historyOnly: true, id: t.id });
+          if (
+            current !== selection ||
+            snapshot.project !== project ||
+            tasks[taskPositions.get(t.id)] !== t
+          )
+            return;
+          hydrate(t, events);
+        } catch (e) {
+          fail(e);
+          return;
+        }
+      }
       const edit = !t || t.status === "To Do";
       const seen = new Set();
       modal.innerHTML =

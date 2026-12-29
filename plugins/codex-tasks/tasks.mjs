@@ -1159,6 +1159,25 @@ if (process.argv.includes("--web")) {
       }
       res.setHeader("Content-Type", "application/json");
       const a = JSON.parse(body);
+      if (typeof a.project === "string" && a.historyOnly === true) {
+        // Events are append-only. Clients use the prefix belonging to their snapshot.
+        if (Number.isSafeInteger(a.id))
+          return res.end(
+            JSON.stringify(store.card(a.project, a.id)?.history ?? []),
+          );
+        const rows = store
+          .sql(
+            "SELECT id,'['||group_concat(data,',' ORDER BY seq)||']' AS data FROM events WHERE project=? GROUP BY id",
+          )
+          .all(a.project);
+        return res.end(
+          "{" +
+            rows
+              .map((row) => JSON.stringify(String(row.id)) + ":" + row.data)
+              .join(",") +
+            "}",
+        );
+      }
       if (typeof a.project === "string" && Object.keys(a).length === 1) {
         const tag = boardTag(a.project);
         res.setHeader("X-Board-Version", tag);
@@ -1172,11 +1191,19 @@ if (process.argv.includes("--web")) {
             client?.startsWith(instance + ".") &&
             client.split(".").slice(4).join(".") ===
               encodeURIComponent(a.project);
-          return res.end(
-            JSON.stringify(
-              run(a, valid ? Number(req.headers["x-revision"]) : -1),
-            ),
-          );
+          const board = run(a, valid ? Number(req.headers["x-revision"]) : -1);
+          if (!board.delta && req.headers["x-archive"] === "lazy") {
+            for (const t of board.tasks)
+              if (t.status === "Completed" && t.history.length > 1) {
+                t.eventCount = t.history.length;
+                t.history = [
+                  t.history.findLast(
+                    (h) => h.action === "approve" || h.action === "complete",
+                  ) ?? t.history.at(-1),
+                ];
+              }
+          }
+          return res.end(JSON.stringify(board));
         }
       }
       res.end(JSON.stringify(a.op ? await start(a) : run(a)));

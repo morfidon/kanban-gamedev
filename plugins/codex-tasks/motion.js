@@ -350,7 +350,9 @@ function pauseBoard() {
   if (!away && snapshot.project === project)
     away = {
       project,
-      rows: new Map(snapshot.tasks.map((t) => [t.id, t.history.length])),
+      rows: new Map(
+        snapshot.tasks.map((t) => [t.id, t.eventCount ?? t.history.length]),
+      ),
       conflicts: new Map(
         snapshot.tasks.map((t) => [t.id, JSON.stringify(t.conflicts)]),
       ),
@@ -377,7 +379,7 @@ function summarize(rows) {
   if (before.project !== project) return;
   const changed = rows.filter(
     (t) =>
-      (t.history.length !== (before.rows.get(t.id) || 0) ||
+      ((t.eventCount ?? t.history.length) !== (before.rows.get(t.id) || 0) ||
         JSON.stringify(t.conflicts) !== before.conflicts.get(t.id)) &&
       !["Idea", "ArchivedIdea", "Rejected"].includes(t.status),
   );
