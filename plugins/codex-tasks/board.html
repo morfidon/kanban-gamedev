@@ -518,6 +518,25 @@
       padding: 5px 9px;
       overflow-wrap: anywhere;
     }
+    .focus #panels,
+    .focus nav > *:not(#focusMode),
+    .focus #stats,
+    .focus #ideaGroups,
+    .focus #ideaControls,
+    .focus #ideas summary {
+      display: none !important;
+    }
+    body.focus {
+      padding: 24px;
+      max-width: 1100px;
+    }
+    .focus #focusMode {
+      background: #75edbe;
+      color: #103226;
+    }
+    .focus #focusMode:after {
+      content: " · Wyjdź (F)";
+    }
   </style>
   <header>
     <b>Codex Tasks</b
@@ -537,6 +556,8 @@
       title="Szukaj (/)"
       placeholder="Szukaj…"
     /><select aria-label="Obszar" id="areas"></select
+    ><button id="focusMode" aria-pressed="false" title="Tryb skupienia (F)">
+      Skupienie</button
     ><button id="refresh" title="Odśwież" aria-label="Odśwież">↻</button
     ><button class="primary" id="add" title="Nowe zadanie (N)">
       ＋ Zadanie
@@ -673,7 +694,12 @@
       $("#projects").innerHTML = [...new Set([project, "Game", ...r.projects])]
         .map((x) => "<option>" + esc(x) + "</option>")
         .join("");
-      const area = $("#areas").value;
+      const area = pref("area");
+      $("#query").value = pref("query");
+      $("#focusMode").setAttribute(
+        "aria-pressed",
+        String(pref("focus") === "1"),
+      );
       $("#areas").innerHTML =
         '<option value="">Wszystkie obszary</option>' +
         [...new Set(tasks.map((t) => t.area))]
@@ -695,7 +721,9 @@
     function render() {
       renderIdeas();
       attention();
-      const list = tasks.filter(
+      const focus = pref("focus") === "1";
+      document.body.classList.toggle("focus", focus);
+      let list = tasks.filter(
         (t) =>
           (!feature || feature === t.feature) &&
           (!$("#areas").value || t.area === $("#areas").value) &&
@@ -703,6 +731,14 @@
             .toLowerCase()
             .includes($("#query").value.toLowerCase()),
       );
+      if (focus)
+        list = [
+          ...tasks.filter((t) => t.status === "In Progress"),
+          ...tasks
+            .filter((t) => ready(t) && !t.conflicts?.length)
+            .sort((a, b) => a.priority - b.priority || a.id - b.id)
+            .slice(0, 3),
+        ];
       $("main").innerHTML = [
         "To Do",
         "In Progress",
@@ -711,6 +747,7 @@
         "Completed",
       ]
         .map((s, i) => {
+          if (focus && i > 1) return "";
           const items = list
             .filter((t) => t.status === s)
             .sort((a, b) =>
@@ -1109,7 +1146,20 @@
       previousViewReset();
       load();
     };
-    $("#areas").onchange = $("#query").oninput = render;
+    $("#areas").onchange = $("#query").oninput = () => {
+      saveFilters();
+      render();
+    };
+    function saveFilters() {
+      remember("area", $("#areas").value);
+      remember("query", $("#query").value);
+    }
+    $("#focusMode").onclick = () => {
+      const on = pref("focus") !== "1";
+      remember("focus", +on);
+      $("#focusMode").setAttribute("aria-pressed", String(on));
+      render();
+    };
     $("#refresh").onclick = load;
     $("#add").onclick = () => show();
     document.addEventListener("keydown", (e) => {
@@ -1126,6 +1176,7 @@
         ideasBox.open = true;
         ideaInput.focus();
       }
+      if (e.key.toLowerCase() === "f") $("#focusMode").click();
       if (e.key === "/") {
         e.preventDefault();
         $("#query").focus();

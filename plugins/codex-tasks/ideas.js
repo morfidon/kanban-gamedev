@@ -105,6 +105,7 @@ async function ideaAct(t, action, data = {}, detail = false) {
       $("#filtered")?.remove();
       $("#areas").value = "";
       $("#query").value = "";
+      saveFilters();
       archive = false;
     }
     await load();
@@ -262,6 +263,7 @@ $("#captureIdea").onsubmit = async (e) => {
     archive = false;
     ideaFilter = "";
     $("#query").value = "";
+    saveFilters();
     ideaInput.focus();
     await load();
   } catch (err) {
