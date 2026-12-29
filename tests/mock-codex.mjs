@@ -1,0 +1,44 @@
+import { createInterface } from "node:readline";
+import { randomUUID } from "node:crypto";
+import { appendFileSync } from "node:fs";
+const send = (o) => console.log(JSON.stringify({ jsonrpc: "2.0", ...o }));
+for await (const line of createInterface({ input: process.stdin })) {
+  const { id, method, params } = JSON.parse(line);
+  if (id == null) continue;
+  if (process.env.MOCK_LOG) appendFileSync(process.env.MOCK_LOG, line + "\n");
+  const thread = { id: randomUUID() };
+  const turn = { id: "test", status: "completed" };
+  const result = {
+    initialize: {},
+    "model/list": {
+      data: [
+        {
+          id: "sample",
+          displayName: "Sample",
+          supportedReasoningEfforts: [{ reasoningEffort: "medium" }],
+        },
+        {
+          id: "test-6.3-astra",
+          displayName: "Test 6.3 Astra",
+          supportedReasoningEfforts: ["low", "high"].map((reasoningEffort) => ({
+            reasoningEffort,
+          })),
+        },
+      ],
+    },
+    "thread/start": { thread },
+    "turn/start": { turn },
+  }[method];
+  send({ id, result });
+  if (method === "turn/start") {
+    const { threadId } = params;
+    send({
+      method: "item/completed",
+      params: {
+        threadId,
+        item: { type: "agentMessage", text: "DONE\nTest OK" },
+      },
+    });
+    send({ method: "turn/completed", params: { threadId, turn } });
+  }
+}

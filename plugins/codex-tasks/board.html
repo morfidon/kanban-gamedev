@@ -203,7 +203,7 @@
         parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
         setTimeout(() => {
           if (pending.delete(id)) no(Error("Brak odpowiedzi MCP"));
-        }, 12000);
+        }, 70000);
       });
     }
     onmessage = (e) => {
@@ -226,7 +226,7 @@
       const args = { project, ...a };
       if (embed) {
         const r = await send("tools/call", {
-          name: a.action ? "task" : "list_tasks",
+          name: a.op ? "start_game_thread" : a.action ? "task" : "list_tasks",
           arguments: args,
         });
         if (r.isError) throw Error(r.content[0].text);
@@ -242,7 +242,7 @@
     }
     function fail(e) {
       $("#error").textContent = e.message;
-      if (modal.open) $("#warning").textContent = e.message;
+      if (modal.open && $("#warning")) $("#warning").textContent = e.message;
     }
     async function load() {
       const n = ++epoch;
@@ -331,6 +331,9 @@
                   (wait.length ? " Czeka na #" + wait.join(", #") : "") +
                   "</aside>" +
                   link(t.thread) +
+                  (i === 0 && !wait.length
+                    ? '<button class="launch" style="margin-top:12px;width:100%">▷ Nowy wątek</button>'
+                    : "") +
                   "</article>"
                 );
               })
@@ -339,6 +342,113 @@
           );
         })
         .join("");
+    }
+    async function startCard(t) {
+      const storage = "game-thread:" + project;
+      let pref = {};
+      try {
+        pref = JSON.parse(localStorage.getItem(storage) || "{}");
+      } catch {}
+      modal.innerHTML =
+        "<small>" +
+        esc(project) +
+        " · #" +
+        t.id +
+        "</small><h2>" +
+        esc(t.title) +
+        "</h2><p>" +
+        esc(t.details) +
+        '</p><form><label>Folder gry lub worktree<input id="cwd" required placeholder="D:\\Gry\\Projekt" value="' +
+        esc(pref.cwd) +
+        '"></label><label>Model<select id="model"><option>Łączenie z Codexem…</option></select></label><label>Thinking · poziom rozumowania<select id="effort"></select></label><label>Dodatkowy prompt tylko dla tego wątku<textarea id="extra" rows="3" placeholder="Np. skup się na wersji na Steam Deck."></textarea></label><p><small>Agent może edytować pliki w wybranym folderze. Do równoległych zmian użyj osobnych worktree.</small></p><footer><button type="button" id="cancel">Anuluj</button><button id="go" class="primary" disabled>Uruchom wątek</button></footer><p id="warning" role="alert"></p></form>';
+      modal.showModal();
+      const go = $("#go"),
+        model = $("#model"),
+        effort = $("#effort"),
+        form = $("form");
+      $("#cancel").onclick = () => modal.close();
+      form.onsubmit = (e) => e.preventDefault();
+      try {
+        const { models } = await api({ op: "models" });
+        if (!go.isConnected) return;
+        const selected =
+          models.find((m) => m.id === pref.model) ||
+          models.find((m) =>
+            /6[.-]3.*astra|astra.*6[.-]3/i.test(m.id + " " + m.label),
+          ) ||
+          models.find((m) => m.default) ||
+          models[0];
+        model.innerHTML = models
+          .map(
+            (m) =>
+              '<option value="' + esc(m.id) + '">' + esc(m.label) + "</option>",
+          )
+          .join("");
+        model.value = selected.id;
+        model.onchange = () => {
+          const m = models.find((x) => x.id === model.value);
+          effort.innerHTML =
+            '<option value="">Domyślny modelu</option>' +
+            m.efforts
+              .map(
+                (x) => '<option value="' + esc(x) + '">' + esc(x) + "</option>",
+              )
+              .join("");
+          effort.value =
+            pref.model === m.id && [...m.efforts, ""].includes(pref.effort)
+              ? pref.effort
+              : ["light", "low", m.preferred].find((x) =>
+                  m.efforts.includes(x),
+                ) || "";
+        };
+        model.onchange();
+        go.disabled = false;
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          if (go.disabled) return;
+          const opts = {
+            cwd: $("#cwd").value.trim(),
+            model: model.value,
+            effort: effort.value,
+          };
+          go.disabled = true;
+          go.textContent = "Uruchamiam…";
+          $("#cancel").disabled = true;
+          modal.oncancel = (e) => e.preventDefault();
+          try {
+            const r = await api({
+              ...opts,
+              op: "start",
+              id: t.id,
+              version: t.history.length,
+              extra: $("#extra").value,
+            });
+            try {
+              localStorage.setItem(storage, JSON.stringify(opts));
+            } catch {}
+            modal.innerHTML =
+              "<h2>Wątek uruchomiony</h2><p>" +
+              esc(t.title) +
+              "</p>" +
+              link(r.thread) +
+              '<hr><button id="close">Wróć do tablicy</button>';
+            $("#close").onclick = () => modal.close();
+            await load();
+          } catch (err) {
+            go.disabled = false;
+            go.textContent = "Uruchom wątek";
+            $("#cancel").disabled = false;
+            fail(err);
+          } finally {
+            modal.oncancel = null;
+          }
+        };
+      } catch (err) {
+        if (go.isConnected) {
+          model.innerHTML = "<option>Brak połączenia</option>";
+          fail(Error(err.message + " · Sprawdź Codex CLI lub użyj Board.cmd."));
+        }
+      }
     }
     function show(t) {
       const edit = !t || t.status === "To Do";
@@ -431,7 +541,10 @@
     $("main").onclick = (e) => {
       if (e.target.closest("a")) return;
       const el = e.target.closest("article");
-      if (el) show(tasks.find((t) => t.id === +el.dataset.id));
+      if (el)
+        (e.target.closest(".launch") ? startCard : show)(
+          tasks.find((t) => t.id === +el.dataset.id),
+        );
     };
     $("main").onkeydown = (e) => {
       if (e.key === "Enter" && e.target.matches("article")) e.target.click();

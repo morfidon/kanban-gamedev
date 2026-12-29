@@ -78,3 +78,47 @@ try {
   await Promise.all(clients.map((p) => new Promise((r) => p.once("close", r))));
   rmSync(home, { recursive: true });
 }
+
+import { launch, connect } from "./plugins/codex-tasks/launch.mjs";
+const mock = () => connect("tests/mock-codex.mjs");
+const args = {
+  project: "Game",
+  op: "start",
+  id: 1,
+  version: 1,
+  cwd: process.cwd(),
+  model: "test-6.3-astra",
+  effort: "low",
+  extra: "test",
+};
+const events = [];
+const run = (a) => {
+  if (!a.action)
+    return {
+      tasks: [
+        {
+          id: 1,
+          status: "To Do",
+          history: [{}],
+          title: "Check",
+          details: "test",
+          area: "QA",
+        },
+      ],
+    };
+  events.push(a);
+  return { key: "private" };
+};
+await assert.rejects(
+  launch({ ...args, effort: "bad" }, run, mock),
+  /Niedostępny/,
+);
+assert.equal(events.length, 0);
+const r = await launch(args, run, mock);
+for (let i = 0; i < 100 && events.length < 2; i++)
+  await new Promise((resolve) => setTimeout(resolve, 20));
+assert.equal(events[0].thread, r.thread);
+assert.equal(events[1].action, "complete");
+assert.equal(events[1].key, "private");
+assert.equal(events[1].note, "Test OK");
+console.log("PASS mock Codex thread, model validation and status");

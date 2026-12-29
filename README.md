@@ -14,6 +14,23 @@ Zainstaluj [Node.js 24 LTS](https://nodejs.org/) i [Codex CLI](https://developer
 
 Plugin zgłasza widok MCP Apps w bocznym menu. Wyświetlanie zależy od klienta. Potwierdzono wykrycie narzędzi przez Codex App Server na Linuxie i działanie lokalnego widoku WWW. Natywne menu, skrypty Windows i uruchamianie linków systemowych wymagają sprawdzenia na Twojej instalacji.
 
+## Uruchom zadanie jednym przyciskiem · v0.2.0
+
+Na gotowej karcie To Do wybierz **▷ Nowy wątek**.
+
+1. Wskaż pełną ścieżkę do folderu gry lub osobnego worktree, np. `D:\Gry\Projekt`. Sprawdź bieżącą gałąź przed startem.
+2. Wybierz model i **Thinking** z listy lokalnego Codexa. Pierwszy wybór to Astra 6.3, jeśli jest dostępna, potem domyślny model Codexa lub pierwszy na liście. Formularz preferuje light lub low. W przeglądarce folder i ostatni wybór są pamiętane osobno dla każdego projektu.
+3. Opcjonalnie dopisz prompt, np. „Zacznij od pomiaru FPS i porównaj tę samą scenę po zmianach”. Trafi tylko do tej rozmowy razem z tytułem i opisem karty.
+4. **Uruchom wątek** rozpoczyna pracę na lokalnym koncie Codexa i może zużywać jego limit. Agent może zmieniać pliki w folderze gry. **Otwórz wątek** prowadzi do rozmowy.
+
+![Formularz z symulowanym modelem testowym](launch-preview.png)
+
+Aktualizacja z v0.1 wymaga pobrania nowych plików do tego samego katalogu, ponownego uruchomienia Install.cmd i restartu Codexa oraz Board.cmd. Baza pozostaje w katalogu użytkownika.
+
+**Podczas pracy** zostaw proces Board.cmd lub host pluginu włączony. Start używa lokalnego Codex App Server z workspace-write i on-request. Przy żądaniu interakcji aplikacja nie udziela zgody automatycznie. Sprawdź Blocked. Po zakończeniu program odczytuje deklarację agenta DONE, REVIEW albo BLOCKED. Brak jednoznacznego wyniku trafia do Review. Aplikacja sama nie potwierdza testów. Przywrócenie karty nie zatrzymuje procesu Codexa. Najpierw zatrzymaj poprzednią pracę.
+
+Przycisk w widoku osadzonym wymaga obsługi MCP Apps i narzędzi widocznych dla aplikacji. Jeśli klient ich nie udostępnia, użyj Board.cmd. Testy obejmują rzeczywiste pobieranie katalogu modeli i symulację uruchomienia oraz zakończenia wątku. Start rzeczywistego wątku i obsługa linku w Windows wymagają weryfikacji.
+
 ## Co powiedzieć agentowi
 
 | Chcę | Przykładowe polecenie |

@@ -1,3 +1,4 @@
+import { launch } from "./launch.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { readFileSync, mkdirSync } from "node:fs";
@@ -13,7 +14,7 @@ db.exec(
   "PRAGMA busy_timeout=8000; CREATE TABLE IF NOT EXISTS boards(project TEXT PRIMARY KEY, data TEXT NOT NULL)",
 );
 const html = readFileSync(new URL("./board.html", import.meta.url), "utf8");
-const uri = "ui://codex-tasks/board-v1";
+const uri = "ui://codex-tasks/board-v2";
 const mimeType = "text/html;profile=mcp-app";
 const actions = [
   "add",
@@ -178,8 +179,7 @@ const str = { type: "string" },
 const tools = [
   {
     name: "board",
-    description:
-      "Show shared game tasks and thread history. Default Game.",
+    description: "Show shared game tasks and thread history. Default Game.",
     inputSchema: { type: "object", properties: { project: str } },
     _meta: {
       ui: { resourceUri: uri },
@@ -218,18 +218,40 @@ tools.push({
   inputSchema: tools[0].inputSchema,
   annotations: { readOnlyHint: true },
 });
-function rpc({ method, params: p }) {
+const launcher = {
+  name: "start_game_thread",
+  description:
+    "Interactive board only. Start a local Codex thread after user selects a folder and clicks Start.",
+  _meta: { ui: { visibility: ["app"] } },
+  inputSchema: {
+    type: "object",
+    properties: {
+      op: { type: "string", enum: ["models", "start"] },
+      project: str,
+      id: int,
+      version: int,
+      cwd: str,
+      model: str,
+      effort: str,
+      extra: str,
+    },
+    required: ["op"],
+  },
+};
+let apps = false;
+async function rpc({ method, params: p }) {
   switch (method) {
     case "initialize":
+      apps = !!p?.capabilities?.extensions?.["io.modelcontextprotocol/ui"];
       return {
         protocolVersion: "2025-06-18",
         capabilities: { resources: {}, tools: {} },
-        serverInfo: { name: "codex-tasks", version: "0.1.0" },
+        serverInfo: { name: "codex-tasks", version: "0.2.0" },
       };
     case "ping":
       return {};
     case "tools/list":
-      return { tools };
+      return { tools: apps ? [...tools, launcher] : tools };
     case "resources/list":
       return { resources: [{ uri, name: "Codex Tasks", mimeType }] };
     case "resources/templates/list":
@@ -240,12 +262,18 @@ function rpc({ method, params: p }) {
     case "tools/call":
       try {
         check(
-          tools.some((t) => t.name === p.name),
+          tools.some((t) => t.name === p.name) ||
+            (apps && p.name === launcher.name),
           "Unknown tool",
         );
-        const r = run(
-          p.name !== "task" ? { project: p.arguments?.project } : p.arguments,
-        );
+        const r =
+          p.name === launcher.name
+            ? await launch(p.arguments, run)
+            : run(
+                p.name !== "task"
+                  ? { project: p.arguments?.project }
+                  : p.arguments,
+              );
         return {
           structuredContent: r,
           content: [{ type: "text", text: JSON.stringify(r) }],
@@ -281,7 +309,8 @@ if (process.argv.includes("--web")) {
         check(body.length < 100000, "Limit");
       }
       res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify(run(JSON.parse(body))));
+      const a = JSON.parse(body);
+      res.end(JSON.stringify(a.op ? await launch(a, run) : run(a)));
     } catch (e) {
       res.writeHead(400);
       res.end(e.message);
@@ -294,7 +323,7 @@ if (process.argv.includes("--web")) {
       m = JSON.parse(line);
       if (m.id != null)
         console.log(
-          JSON.stringify({ jsonrpc: "2.0", id: m.id, result: rpc(m) }),
+          JSON.stringify({ jsonrpc: "2.0", id: m.id, result: await rpc(m) }),
         );
     } catch (e) {
       console.log(
